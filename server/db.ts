@@ -8,13 +8,23 @@ let dbInstance: Database.Database | null = null;
 
 export function getDbPath(): string {
   const configured = process.env.DB_PATH?.trim();
-  if (!configured) return DEFAULT_DB_PATH;
+  if (!configured) {
+    if (process.env.VERCEL) {
+      return path.resolve('/tmp', 'bitehub.db');
+    }
+    return DEFAULT_DB_PATH;
+  }
   return path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
 }
 
 export function getUploadsDir(): string {
   const configured = process.env.UPLOADS_DIR?.trim();
-  if (!configured) return path.resolve(process.cwd(), 'public', 'uploads');
+  if (!configured) {
+    if (process.env.VERCEL) {
+      return path.resolve('/tmp', 'uploads');
+    }
+    return path.resolve(process.cwd(), 'public', 'uploads');
+  }
   return path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
 }
 

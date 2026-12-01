@@ -23,13 +23,25 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
 
   useEffect(() => {
     fetch('/api/owner/auth/status')
-      .then((r) => r.json())
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok || !ct.includes('application/json')) {
+          throw new Error(`Server status error (${r.status})`);
+        }
+        return r.json();
+      })
       .then((data) => {
         setConfigured(Boolean(data.configured));
         setEnvControlled(Boolean(data.envControlled));
         setSetupSecretConfigured(Boolean(data.setupSecretConfigured));
       })
-      .catch(() => setError('Unable to check Owner authentication status.'))
+      .catch((err) =>
+        setError(
+          err.message.includes('Server status error')
+            ? 'Backend API endpoints not reachable. Ensure Vercel serverless API routing is active.'
+            : 'Unable to check Owner authentication status.'
+        )
+      )
       .finally(() => setStatusLoading(false));
   }, []);
 
@@ -60,14 +72,22 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, name, password, setupSecret: setupSecret.trim() }),
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        throw new Error('API route not available');
+      }
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Setup failed.');
         return;
       }
       onAuthenticated(data.token, data.owner);
-    } catch {
-      setError('Network error during Owner setup.');
+    } catch (err: any) {
+      if (err?.message?.includes('API route not available')) {
+        setError('Backend API route not accessible on Vercel deployment. Check vercel.json API rewrites.');
+      } else {
+        setError('Network error during Owner setup.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -88,14 +108,22 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        throw new Error('API route not available');
+      }
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Invalid credentials.');
         return;
       }
       onAuthenticated(data.token, data.owner);
-    } catch {
-      setError('Network error during login.');
+    } catch (err: any) {
+      if (err?.message?.includes('API route not available')) {
+        setError('Backend API routes not deployed or accessible on this hosting URL. Please ensure Vercel serverless functions (/api/*) are active.');
+      } else {
+        setError('Network error or server connection failed.');
+      }
     } finally {
       setSubmitting(false);
     }
