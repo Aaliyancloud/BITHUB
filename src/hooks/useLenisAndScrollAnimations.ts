@@ -256,7 +256,7 @@ export function useCustomerScrollAnimations({
         }
       });
 
-      // 7. Closing section image slow scale into position
+      // 7. Closing section image slow scale into position + map card reveal
       gsap.from('.gs-closing-image', {
         scale: 1.07,
         opacity: 0,
@@ -266,6 +266,19 @@ export function useCustomerScrollAnimations({
         scrollTrigger: {
           trigger: '#contact',
           start: 'top 86%',
+          once: true,
+        },
+      });
+
+      gsap.from('.gs-map-card', {
+        y: 28,
+        opacity: 0,
+        duration: 0.75,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.gs-map-card',
+          start: 'top 90%',
           once: true,
         },
       });
@@ -279,85 +292,131 @@ export function useCustomerScrollAnimations({
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion || !menuGridRef.current) return;
 
+    const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+
     const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('.gs-menu-group-header').forEach((headerEl) => {
-        gsap.from(headerEl, {
-          clipPath: 'inset(0 0 100% 0)',
-          y: 20,
-          opacity: 0,
-          duration: 0.65,
-          ease: 'power3.out',
-          clearProps: 'clipPath,transform,opacity',
-          scrollTrigger: {
-            trigger: headerEl,
-            start: 'top 93%',
-            once: true,
-          },
-        });
-      });
+      const sections = gsap.utils.toArray<HTMLElement>('.gs-menu-section');
 
-      gsap.utils.toArray<HTMLElement>('.gs-menu-divider').forEach((lineEl) => {
-        gsap.from(lineEl, {
-          scaleX: 0,
-          transformOrigin: 'left center',
-          duration: 0.7,
-          ease: 'power3.out',
-          clearProps: 'transform',
-          scrollTrigger: {
-            trigger: lineEl,
-            start: 'top 94%',
-            once: true,
-          },
-        });
-      });
+      sections.forEach((section) => {
+        const headerEl = section.querySelector<HTMLElement>('.gs-menu-group-header');
+        const headingParallaxEl = section.querySelector<HTMLElement>('.gs-menu-heading-parallax');
+        const countParallaxEl = section.querySelector<HTMLElement>('.gs-menu-count-parallax');
+        const lineEl = section.querySelector<HTMLElement>('.gs-menu-divider');
+        const sectionCards = Array.from(section.querySelectorAll<HTMLElement>('.gs-menu-card'));
 
-      const cards = gsap.utils.toArray<HTMLElement>('.gs-menu-card');
-      const thresholdY = window.innerHeight * 0.94;
-      const immediateCards: HTMLElement[] = [];
-      const scrollCards: HTMLElement[] = [];
-
-      cards.forEach((card) => {
-        if (card.getBoundingClientRect().top <= thresholdY) {
-          immediateCards.push(card);
-        } else {
-          scrollCards.push(card);
-        }
-      });
-
-      if (immediateCards.length > 0) {
-        gsap.fromTo(
-          immediateCards,
-          { y: 16, opacity: 0, scale: 0.985 },
-          {
-            y: 0,
-            opacity: 1,
-            scale: 1,
-            duration: 0.45,
-            stagger: 0.04,
+        if (headerEl) {
+          gsap.from(headerEl, {
+            clipPath: 'inset(0 0 100% 0)',
+            opacity: 0,
+            duration: 0.7,
             ease: 'power3.out',
-            clearProps: 'transform,opacity',
-          }
-        );
-      }
+            clearProps: 'clipPath,opacity',
+            scrollTrigger: {
+              trigger: headerEl,
+              start: 'top 93%',
+              once: true,
+            },
+          });
+        }
 
-      if (scrollCards.length > 0) {
-        gsap.set(scrollCards, { y: 26, opacity: 0, scale: 0.975 });
-        ScrollTrigger.batch(scrollCards, {
-          start: 'top 93%',
-          once: true,
-          onEnter: (batch) => {
-            gsap.to(batch, {
+        // Subtle scroll-scrubbed parallax on food category headings
+        if (headingParallaxEl) {
+          gsap.fromTo(
+            headingParallaxEl,
+            { y: isDesktop ? 14 : 6 },
+            {
+              y: isDesktop ? -14 : -6,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.55,
+              },
+            }
+          );
+        }
+
+        if (countParallaxEl) {
+          gsap.fromTo(
+            countParallaxEl,
+            { y: isDesktop ? 8 : 3 },
+            {
+              y: isDesktop ? -8 : -3,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.55,
+              },
+            }
+          );
+        }
+
+        if (lineEl) {
+          gsap.from(lineEl, {
+            scaleX: 0,
+            transformOrigin: 'left center',
+            duration: 0.75,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            scrollTrigger: {
+              trigger: lineEl,
+              start: 'top 94%',
+              once: true,
+            },
+          });
+        }
+
+        // Staggered entrance animations for individual food cards in this category
+        const thresholdY = window.innerHeight * 0.94;
+        const immediateCards: HTMLElement[] = [];
+        const scrollCards: HTMLElement[] = [];
+
+        sectionCards.forEach((card) => {
+          if (card.getBoundingClientRect().top <= thresholdY) {
+            immediateCards.push(card);
+          } else {
+            scrollCards.push(card);
+          }
+        });
+
+        if (immediateCards.length > 0) {
+          gsap.fromTo(
+            immediateCards,
+            { y: 18, opacity: 0, scale: 0.985 },
+            {
               y: 0,
               opacity: 1,
               scale: 1,
-              duration: 0.55,
-              stagger: 0.055,
+              duration: 0.48,
+              stagger: { each: 0.045, from: 'start' },
               ease: 'power3.out',
               clearProps: 'transform,opacity',
-            });
-          },
-        });
-      }
+            }
+          );
+        }
+
+        if (scrollCards.length > 0) {
+          gsap.set(scrollCards, { y: 28, opacity: 0, scale: 0.975 });
+          ScrollTrigger.batch(scrollCards, {
+            start: 'top 92%',
+            once: true,
+            onEnter: (batch) => {
+              gsap.to(batch, {
+                y: 0,
+                opacity: 1,
+                scale: 1,
+                duration: 0.58,
+                stagger: { each: 0.065, from: 'start' },
+                ease: 'power3.out',
+                clearProps: 'transform,opacity',
+              });
+            },
+          });
+        }
+      });
     }, menuGridRef);
 
     const rafId = window.requestAnimationFrame(() => {

@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, ArrowUp, Clock, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, ArrowUp, Clock, ExternalLink, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import type { BusinessSettings, CafeStatus } from '../types';
@@ -279,9 +279,18 @@ export function SiteFooter({
             <div className="space-y-3 text-sm">
               <div className="flex items-start gap-2.5 text-[#A7A7A7]">
                 <MapPin className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-                <div>
+                <div className="space-y-1">
                   <p className="text-[#F7F4EC] leading-snug">{fullAddress}</p>
-                  <p className="text-xs text-[#A7A7A7]/80 mt-0.5">Dine-in only · 3 Tables</p>
+                  <p className="text-xs text-[#A7A7A7]/80">Dine-in only · 3 Tables</p>
+                  <a
+                    href="https://share.google/cdMe6atx1c1Axglsn"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-[#F0D98A] hover:text-[#D4AF37] hover:underline transition-colors"
+                  >
+                    <span>View on Google Maps</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
               </div>
 

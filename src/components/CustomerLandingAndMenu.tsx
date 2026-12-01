@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowRight,
   Clock,
+  ExternalLink,
   Flame,
   Lock,
   MapPin,
@@ -522,12 +523,12 @@ export function CustomerLandingAndMenu({
                   : items;
 
                 return (
-                  <div key={category.id} className="space-y-7">
+                  <div key={category.id} className="gs-menu-section space-y-7">
                     {/* Category Editorial Header */}
                     <div className="space-y-3">
-                      <div className="gs-menu-group-header flex flex-wrap items-baseline justify-between gap-4">
-                        <div className="space-y-1">
-                          <span className="text-[11px] uppercase tracking-[0.22em] text-[#D4AF37] font-medium">
+                      <div className="gs-menu-group-header flex flex-wrap items-baseline justify-between gap-4 py-1">
+                        <div className="gs-menu-heading-parallax space-y-1 will-change-transform">
+                          <span className="text-[11px] uppercase tracking-[0.22em] text-[#D4AF37] font-medium block">
                             {isSignature
                               ? 'House Creations'
                               : isRegular
@@ -538,7 +539,7 @@ export function CustomerLandingAndMenu({
                             {category.name}
                           </h3>
                         </div>
-                        <span className="font-mono-num text-xs text-[#A7A7A7]">
+                        <span className="gs-menu-count-parallax font-mono-num text-xs text-[#A7A7A7] will-change-transform">
                           {items.length} {items.length === 1 ? 'dish' : 'dishes'}
                         </span>
                       </div>
@@ -892,6 +893,40 @@ export function CustomerLandingAndMenu({
                   <span>Message on WhatsApp</span>
                 </a>
               </div>
+            </div>
+          </div>
+
+          {/* Interactive Google Map Card */}
+          <div className="gs-map-card mt-12 rounded-2xl overflow-hidden border border-[#D4AF37]/30 bg-[#111111]">
+            <div className="px-5 py-4 border-b border-[#2C2923] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-sm">
+                <MapPin className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                <div>
+                  <span className="font-semibold text-[#F7F4EC]">BITE HUB · Google Maps</span>
+                  <span className="hidden sm:inline text-[#A7A7A7]">
+                    {' '}· {settings?.full_address || 'Adda Parmat, BWP Road, near PSO Pump, Lodhran'}
+                  </span>
+                </div>
+              </div>
+              <a
+                href="https://share.google/cdMe6atx1c1Axglsn"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4AF37]/40 text-xs font-semibold text-[#F0D98A] hover:bg-[#D4AF37] hover:text-[#111111] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>Open in Google Maps</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+            <div className="w-full h-[320px] sm:h-[380px] lg:h-[420px] bg-[#141414]">
+              <iframe
+                title="Bite Hub Location on Google Maps"
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d4020.020329823781!2d71.61204117246757!3d29.59088850785656!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x393b75d0176e92af%3A0xcadaee689c8a4b5d!2sBite%20Hub!5e0!3m2!1sen!2s!4v1796144276709!5m2!1sen!2s"
+                className="w-full h-full border-0"
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
             </div>
           </div>
         </div>
