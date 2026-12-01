@@ -195,8 +195,8 @@ export function CustomerLandingAndMenu({
                 Stone-baked signature pizzas, crispy zinger burgers, flame-grilled shawarma, and hot sides served fresh to your table at Adda Parmat.
               </p>
 
-              {/* Table QR Session Banner / Selector */}
-              <div className="gs-hero-stagger p-4 rounded-xl bg-[#181714]/95 border border-[#D4AF37]/30 max-w-xl space-y-2.5">
+              {/* Table QR Session Banner */}
+              <div className="gs-hero-stagger p-4 rounded-xl bg-[#181714]/95 border border-[#D4AF37]/30 max-w-xl space-y-2">
                 {qrLocked && selectedTableNumber ? (
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 text-sm font-medium text-[#F7F4EC]">
@@ -208,27 +208,19 @@ export function CustomerLandingAndMenu({
                     <span className="text-xs text-[#A7A7A7]">Dine-in ordering active</span>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs text-[#A7A7A7]">
-                      <span>Choose your table (or scan your table QR code)</span>
-                      <span className="font-mono-num text-[#F0D98A]">3 Tables</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-sm font-medium text-[#F7F4EC]">
+                        <Lock className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                        <span>Scan the QR code on Table 1, 2, or 3 to unlock ordering</span>
+                      </div>
+                      <span className="font-mono-num text-xs text-[#F0D98A] shrink-0">
+                        {tables.length || 3} Tables
+                      </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {tables.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => onSelectTable(t.table_number)}
-                          className={`py-2.5 px-3 rounded-md border text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                            selectedTableNumber === t.table_number
-                              ? 'bg-[#D4AF37] text-[#111111] border-[#D4AF37]'
-                              : 'bg-[#111111] text-[#F7F4EC] border-[#2C2923] hover:border-[#D4AF37]/50'
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
+                    <p className="text-xs text-[#A7A7A7]">
+                      Browse our menu and prepare your bag anytime. Scanning your table QR card automatically locks your table for order confirmation.
+                    </p>
                   </div>
                 )}
               </div>

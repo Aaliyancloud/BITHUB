@@ -47,7 +47,7 @@ export function seedDatabase(db: Database.Database): void {
       VALUES (?, ?, ?, ?, 1, ?, ?)
     `);
     for (let num = 1; num <= 3; num++) {
-      const token = `BH-T${num}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      const token = `BH-T${num}-${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
       insertTable.run(num, `Table ${num}`, token, 4, now, now);
     }
   }

@@ -11,9 +11,11 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
   const [statusLoading, setStatusLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
   const [envControlled, setEnvControlled] = useState(false);
+  const [setupSecretConfigured, setSetupSecretConfigured] = useState(false);
 
   const [email, setEmail] = useState('owner@bitehub.pk');
   const [name, setName] = useState('BITE HUB Owner');
+  const [setupSecret, setSetupSecret] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -25,6 +27,7 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
       .then((data) => {
         setConfigured(Boolean(data.configured));
         setEnvControlled(Boolean(data.envControlled));
+        setSetupSecretConfigured(Boolean(data.setupSecretConfigured));
       })
       .catch(() => setError('Unable to check Owner authentication status.'))
       .finally(() => setStatusLoading(false));
@@ -33,8 +36,16 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
   const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (!setupSecret.trim()) {
+      setError('Deployment setup secret is required.');
+      return;
+    }
+    if (password.length < 12) {
+      setError('Password must be at least 12 characters.');
+      return;
+    }
+    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
+      setError('Password must include uppercase, lowercase, and at least one number or symbol.');
       return;
     }
     if (password !== confirmPassword) {
@@ -47,7 +58,7 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
       const res = await fetch('/api/owner/auth/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name, password }),
+        body: JSON.stringify({ email, name, password, setupSecret: setupSecret.trim() }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -108,6 +119,22 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
         <div className="p-6 sm:p-8 rounded-xl bg-[#1B1B1B] border border-[#D4AF37]/30 space-y-6">
           {statusLoading ? (
             <p className="text-sm text-[#A7A7A7] text-center py-6">Checking Owner access...</p>
+          ) : !configured && !setupSecretConfigured ? (
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#D4AF37]">
+                <ShieldCheck className="w-4 h-4" />
+                <span>Deployment Configuration Required</span>
+              </div>
+              <h1 className="font-display text-3xl font-semibold text-[#F7F4EC]">Owner Setup Locked</h1>
+              <p className="text-xs text-[#A7A7A7] leading-relaxed">
+                First-time Owner initialization is protected so unauthorized visitors cannot claim the dashboard. Configure <span className="font-mono-num text-[#F0D98A]">OWNER_SETUP_SECRET</span> (at least 12 characters) or <span className="font-mono-num text-[#F0D98A]">OWNER_PASSWORD</span> in your server environment variables / Secrets panel, then restart and reload this page.
+              </p>
+              {error && (
+                <p className="text-xs text-red-400 bg-red-950/40 border border-red-500/30 rounded-md px-3 py-2">
+                  {error}
+                </p>
+              )}
+            </div>
           ) : !configured ? (
             <>
               <div className="space-y-2">
@@ -117,11 +144,25 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
                 </div>
                 <h1 className="font-display text-3xl font-semibold text-[#F7F4EC]">Claim Owner Dashboard</h1>
                 <p className="text-xs text-[#A7A7A7] leading-relaxed">
-                  Create your single Owner password to lock and manage BITE HUB. Your password is hashed on the server and never stored in plain text.
+                  Enter your server deployment setup secret and create a strong Owner password to lock and manage BITE HUB.
                 </p>
               </div>
 
               <form onSubmit={handleSetup} className="space-y-4">
+                <div>
+                  <label htmlFor="setup-secret" className="block text-xs font-medium text-[#A7A7A7] mb-1.5">
+                    Deployment Setup Secret
+                  </label>
+                  <input
+                    id="setup-secret"
+                    type="password"
+                    value={setupSecret}
+                    onChange={(e) => setSetupSecret(e.target.value)}
+                    required
+                    placeholder="Value of OWNER_SETUP_SECRET"
+                    className="w-full rounded-lg bg-[#111111] border border-[#2C2923] px-3.5 py-2.5 text-sm text-[#F7F4EC] focus:outline-none focus:border-[#D4AF37]"
+                  />
+                </div>
                 <div>
                   <label htmlFor="setup-name" className="block text-xs font-medium text-[#A7A7A7] mb-1.5">
                     Owner Name
@@ -150,7 +191,7 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
                 </div>
                 <div>
                   <label htmlFor="setup-pass" className="block text-xs font-medium text-[#A7A7A7] mb-1.5">
-                    Create Password (min 6 characters)
+                    Create Password (min 12 chars, A-z + 0-9 or symbol)
                   </label>
                   <input
                     id="setup-pass"
@@ -158,7 +199,7 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={12}
                     className="w-full rounded-lg bg-[#111111] border border-[#2C2923] px-3.5 py-2.5 text-sm text-[#F7F4EC] focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>
@@ -172,7 +213,7 @@ export function OwnerAuthGate({ onAuthenticated, onBackToSite }: OwnerAuthGatePr
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={12}
                     className="w-full rounded-lg bg-[#111111] border border-[#2C2923] px-3.5 py-2.5 text-sm text-[#F7F4EC] focus:outline-none focus:border-[#D4AF37]"
                   />
                 </div>

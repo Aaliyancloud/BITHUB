@@ -777,8 +777,8 @@ export function OwnerSettingsManager({ token, onSettingsUpdated }: { token: stri
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New Password (min 6 chars)"
-            minLength={6}
+            placeholder="New Password (min 12 chars, A-z + 0-9/symbol)"
+            minLength={12}
             required
             className="w-full rounded-lg bg-[#111111] border border-[#2C2923] px-3 py-2 text-[#F7F4EC]"
           />

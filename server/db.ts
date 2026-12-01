@@ -12,17 +12,35 @@ export function getDbPath(): string {
   return path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
 }
 
+export function getUploadsDir(): string {
+  const configured = process.env.UPLOADS_DIR?.trim();
+  if (!configured) return path.resolve(process.cwd(), 'public', 'uploads');
+  return path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
+}
+
 export function getDb(): Database.Database {
   if (dbInstance) return dbInstance;
   const dbPath = getDbPath();
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   runMigrations(db);
   dbInstance = db;
   return db;
+}
+
+export function closeDb(): void {
+  if (!dbInstance) return;
+  try {
+    dbInstance.pragma('wal_checkpoint(TRUNCATE)');
+  } catch {
+    // ignore checkpoint errors on shutdown
+  }
+  dbInstance.close();
+  dbInstance = null;
 }
 
 interface Migration {
@@ -262,6 +280,27 @@ const MIGRATIONS: Migration[] = [
           created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
+      `);
+    },
+  },
+  {
+    version: 2,
+    name: 'webhook_replay_protection_and_indexes',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS payment_webhook_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          provider TEXT NOT NULL,
+          event_id TEXT NOT NULL,
+          order_number TEXT,
+          payload_json TEXT NOT NULL,
+          processed_at TEXT NOT NULL,
+          UNIQUE(provider, event_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_webhook_events_lookup ON payment_webhook_events(provider, event_id);
+        CREATE INDEX IF NOT EXISTS idx_payments_tx_ref ON payments(transaction_reference) WHERE transaction_reference IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at);
+        CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs(entity_type, entity_id);
       `);
     },
   },

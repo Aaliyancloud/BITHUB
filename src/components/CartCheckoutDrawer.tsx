@@ -59,10 +59,18 @@ export function CartCheckoutDrawer({
     }
   }, [settings, paymentMethod]);
 
-  // Reset idempotency key when cart changes meaningfully
+  const cartSignature = JSON.stringify(
+    cart.map((c) => ({
+      k: c.cartKey,
+      q: c.quantity,
+      i: c.specialInstructions,
+    }))
+  );
+
+  // Reset idempotency key when cart items, table, or payment method change meaningfully
   useEffect(() => {
     setIdempotencyKey(crypto.randomUUID());
-  }, [cart.length]);
+  }, [cartSignature, selectedTableNumber, paymentMethod]);
 
   // Validate totals on backend whenever cart opens or changes
   useEffect(() => {
@@ -139,8 +147,8 @@ export function CartCheckoutDrawer({
 
   const handleConfirmOrder = async () => {
     setErrorMsg(null);
-    if (!selectedTableNumber) {
-      setErrorMsg('Please select your dining table number before confirming.');
+    if (!qrLocked || !qrToken || !selectedTableNumber) {
+      setErrorMsg('Please scan the QR code on your dining table (Table 1, 2, or 3) before confirming your order.');
       return;
     }
     if (cart.length === 0) {
@@ -155,7 +163,7 @@ export function CartCheckoutDrawer({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tableNumber: selectedTableNumber,
-          qrToken: qrToken || undefined,
+          qrToken,
           idempotencyKey,
           paymentMethod,
           transactionReference: paymentMethod === 'Cash on Table' ? '' : transactionReference.trim(),
@@ -224,21 +232,11 @@ export function CartCheckoutDrawer({
                 Seated at <span className="text-[#D4AF37] font-semibold">Table {selectedTableNumber}</span> (locked via table QR code)
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {tables.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => onSelectTable(t.table_number)}
-                    className={`py-2.5 px-3 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
-                      selectedTableNumber === t.table_number
-                        ? 'bg-[#D4AF37] text-[#111111] border-[#D4AF37]'
-                        : 'bg-[#1B1B1B] text-[#F7F4EC] border-[#2C2923] hover:border-[#D4AF37]/50'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#F0D98A]">Table QR Scan Required</p>
+                <p className="text-xs text-[#A7A7A7] leading-relaxed">
+                  For dine-in security, orders can only be submitted after scanning the QR code placed on Table 1, 2, or 3.
+                </p>
               </div>
             )}
           </div>
@@ -369,10 +367,10 @@ export function CartCheckoutDrawer({
                     </p>
                     <input
                       type="text"
-                      maxLength={80}
+                      maxLength={64}
                       value={transactionReference}
                       onChange={(e) => setTransactionReference(e.target.value)}
-                      placeholder="Optional: Transaction Reference / TID"
+                      placeholder="Optional: Transaction ID / Ref (4–64 chars)"
                       className="w-full rounded-md bg-[#1B1B1B] border border-[#2C2923] px-3 py-2 text-xs text-[#F7F4EC] placeholder:text-[#A7A7A7]/50 focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
@@ -416,11 +414,15 @@ export function CartCheckoutDrawer({
 
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || !qrLocked || !qrToken || !selectedTableNumber}
               onClick={handleConfirmOrder}
-              className="w-full min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
-              {submitting ? 'Confirming Order...' : `Confirm Order · ${formatPkr(finalTotal)}`}
+              {submitting
+                ? 'Confirming Order...'
+                : !qrLocked || !qrToken || !selectedTableNumber
+                  ? 'Scan Table QR to Confirm Order'
+                  : `Confirm Order · ${formatPkr(finalTotal)}`}
             </button>
           </div>
         )}

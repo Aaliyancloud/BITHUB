@@ -21,18 +21,46 @@ export function hashSessionToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
+export function safeSecretEquals(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
 export function getEnvOwnerPassword(): string | null {
   const p = process.env.OWNER_PASSWORD?.trim();
   return p && p.length > 0 ? p : null;
 }
 
-export function isOwnerConfigured(): { configured: boolean; envControlled: boolean; ownerEmail: string | null } {
+export function getOwnerSetupSecret(): string | null {
+  const s = process.env.OWNER_SETUP_SECRET?.trim();
+  return s && s.length >= 12 ? s : null;
+}
+
+export function validateStrongPassword(password: string): string | null {
+  if (typeof password !== 'string') return 'Password is required.';
+  if (password.length < 12) return 'Password must be at least 12 characters long.';
+  if (password.length > 128) return 'Password must not exceed 128 characters.';
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
+    return 'Password must include uppercase, lowercase, and at least one number or symbol.';
+  }
+  return null;
+}
+
+export function isOwnerConfigured(): {
+  configured: boolean;
+  envControlled: boolean;
+  setupSecretConfigured: boolean;
+  ownerEmail: string | null;
+} {
   const db = getDb();
   const envPass = getEnvOwnerPassword();
+  const setupSecret = getOwnerSetupSecret();
   const owner = db.prepare('SELECT id, email FROM owners LIMIT 1').get() as { id: number; email: string } | undefined;
   return {
     configured: Boolean(envPass || owner),
     envControlled: Boolean(envPass),
+    setupSecretConfigured: Boolean(setupSecret),
     ownerEmail: owner?.email ?? null,
   };
 }
@@ -44,7 +72,7 @@ export function createSessionForOwner(ownerId: number): { token: string; expires
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 12 * 60 * 60 * 1000).toISOString();
 
-  db.prepare('DELETE FROM owner_sessions WHERE expires_at < ?').run(now.toISOString());
+  db.prepare('DELETE FROM owner_sessions WHERE expires_at <= ?').run(now.toISOString());
   db.prepare(`
     INSERT INTO owner_sessions (token_hash, owner_id, expires_at, created_at)
     VALUES (?, ?, ?, ?)

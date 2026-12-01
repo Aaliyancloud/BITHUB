@@ -63,19 +63,31 @@ export function OwnerTablesManager({ token }: OwnerTablesManagerProps) {
   };
 
   const handleRegenerateQr = async (tableId: number) => {
-    await fetch(`/api/owner/tables/${tableId}/regenerate-qr`, {
+    setError(null);
+    const res = await fetch(`/api/owner/tables/${tableId}/regenerate-qr`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Could not regenerate table QR.');
+      return;
+    }
     loadTables();
   };
 
   const handleToggleActive = async (t: DiningTable) => {
-    await fetch(`/api/owner/tables/${t.id}`, {
+    setError(null);
+    const res = await fetch(`/api/owner/tables/${t.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ isActive: !t.is_active }),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Could not update table status.');
+      return;
+    }
     loadTables();
   };
 
@@ -307,6 +319,7 @@ export function OwnerPaymentsManager({ token }: OwnerPaymentsManagerProps) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [refundTarget, setRefundTarget] = useState<PaymentRecord | null>(null);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -318,7 +331,10 @@ export function OwnerPaymentsManager({ token }: OwnerPaymentsManagerProps) {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load payments.');
       setPayments(data.payments || []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Error loading payment records.');
     } finally {
       setLoading(false);
     }
@@ -329,26 +345,39 @@ export function OwnerPaymentsManager({ token }: OwnerPaymentsManagerProps) {
   }, [loadPayments]);
 
   const handleVerify = async (id: number) => {
-    await fetch(`/api/owner/payments/${id}/verify`, {
+    setError(null);
+    const res = await fetch(`/api/owner/payments/${id}/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({}),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Could not verify payment.');
+      return;
+    }
     loadPayments();
   };
 
   const handleFail = async (id: number) => {
-    await fetch(`/api/owner/payments/${id}/fail`, {
+    setError(null);
+    const res = await fetch(`/api/owner/payments/${id}/fail`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Could not mark payment as failed.');
+      return;
+    }
     loadPayments();
   };
 
   const handleRefundSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!refundTarget) return;
-    await fetch(`/api/owner/payments/${refundTarget.id}/refund`, {
+    setError(null);
+    const res = await fetch(`/api/owner/payments/${refundTarget.id}/refund`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
@@ -356,6 +385,11 @@ export function OwnerPaymentsManager({ token }: OwnerPaymentsManagerProps) {
         reason: refundReason.trim() || 'Owner refund',
       }),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || 'Could not process refund.');
+      return;
+    }
     setRefundTarget(null);
     setRefundAmount('');
     setRefundReason('');
@@ -388,6 +422,12 @@ export function OwnerPaymentsManager({ token }: OwnerPaymentsManagerProps) {
           ))}
         </div>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-red-950/40 border border-red-500/30 text-xs text-red-300">
+          {error}
+        </div>
+      )}
 
       {/* Gateway Integration Notice */}
       <div className="p-4 rounded-xl bg-[#1B1B1B] border border-[#D4AF37]/30 flex items-start gap-3 text-xs">

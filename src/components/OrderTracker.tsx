@@ -104,7 +104,7 @@ export function OrderTracker({
   };
 
   const handleSubmitPaymentRef = async () => {
-    if (!activeOrderRef || txRef.trim().length < 3) return;
+    if (!activeOrderRef || txRef.trim().length < 4) return;
     setSubmittingRef(true);
     setRefSuccess(null);
     setError(null);
@@ -381,9 +381,15 @@ export function OrderTracker({
                 <p className="text-[#A7A7A7]">
                   {payment?.status === 'Verified'
                     ? 'Payment confirmed by BITE HUB Owner.'
-                    : order.payment_method === 'Cash on Table'
-                      ? 'Please settle cash at your table when served.'
-                      : 'Scan QR or send to the BITE HUB account below, then submit your Transaction Reference for Owner verification.'}
+                    : payment?.status === 'Refunded'
+                      ? `Payment refunded${payment.refund_amount > 0 ? ` (${formatPkr(payment.refund_amount)})` : ''}.`
+                      : payment?.status === 'Failed'
+                        ? 'Previous payment verification failed. Please check your transfer or pay via table cash/QR.'
+                        : payment?.status === 'Submitted'
+                          ? 'Reference submitted — awaiting manual Owner verification (not marked paid until confirmed).'
+                          : order.payment_method === 'Cash on Table'
+                            ? 'Please settle cash at your table when served.'
+                            : 'Scan QR or send to the BITE HUB account below, then submit your Transaction Reference for manual Owner verification.'}
                 </p>
               </div>
 
@@ -419,14 +425,15 @@ export function OrderTracker({
                     <div className="flex gap-2">
                       <input
                         type="text"
+                        maxLength={64}
                         value={txRef}
                         onChange={(e) => setTxRef(e.target.value)}
-                        placeholder="Enter Transaction ID / Ref"
+                        placeholder="Enter Transaction ID / Ref (4–64 chars)"
                         className="flex-1 rounded-lg bg-[#111111] border border-[#2C2923] px-3 py-2 text-xs text-[#F7F4EC] focus:outline-none focus:border-[#D4AF37]"
                       />
                       <button
                         type="button"
-                        disabled={submittingRef || txRef.trim().length < 3}
+                        disabled={submittingRef || txRef.trim().length < 4}
                         onClick={handleSubmitPaymentRef}
                         className="px-4 py-2 rounded-lg bg-[#D4AF37] text-[#111111] text-xs font-semibold hover:bg-[#F0D98A] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >

@@ -8,21 +8,24 @@ import {
   type AuthenticatedRequest,
   createSessionForOwner,
   getEnvOwnerPassword,
+  getOwnerSetupSecret,
   hashPassword,
   hashSessionToken,
   isOwnerConfigured,
   recordAudit,
   requireOwner,
+  safeSecretEquals,
+  validateStrongPassword,
   verifyPassword,
 } from '../auth.ts';
-import { getDb } from '../db.ts';
+import { getDb, getUploadsDir } from '../db.ts';
 import { formatPktDate, getOperationalDayBoundsPkt } from '../time.ts';
 
 export const ownerRouter = express.Router();
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 25,
+  max: 15,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many authentication attempts. Please try again later.' },
@@ -39,6 +42,41 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
   Cancelled: [],
 };
 
+function parsePositiveId(raw: unknown): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function sanitizeImageUrl(raw: unknown): string | null | 'INVALID' {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'string') return 'INVALID';
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes('..') || /[\r\n]/.test(trimmed)) return 'INVALID';
+  if (
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/assets/') ||
+    trimmed.startsWith('/src/assets/')
+  ) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    // invalid URL
+  }
+  return 'INVALID';
+}
+
+function escapeCsvCell(val: string | number): string {
+  const s = String(val);
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 // ---------------- AUTHENTICATION ----------------
 
 ownerRouter.get('/auth/status', (_req, res) => {
@@ -52,12 +90,31 @@ ownerRouter.post('/auth/setup', authLimiter, (req, res) => {
     return;
   }
 
-  const { email, name, password } = req.body ?? {};
-  const cleanEmail = typeof email === 'string' && email.includes('@') ? email.trim().toLowerCase() : 'owner@bitehub.pk';
+  const configuredSecret = getOwnerSetupSecret();
+  if (!configuredSecret) {
+    recordAudit('anonymous', 'owner_setup_blocked_no_secret', 'owner', null);
+    res.status(403).json({
+      error: 'Owner initialization is locked. Set OWNER_SETUP_SECRET (min 12 chars) or OWNER_PASSWORD in server environment variables.',
+    });
+    return;
+  }
+
+  const { email, name, password, setupSecret } = req.body ?? {};
+  if (typeof setupSecret !== 'string' || !setupSecret.trim() || !safeSecretEquals(configuredSecret, setupSecret.trim())) {
+    recordAudit('anonymous', 'owner_setup_invalid_secret', 'owner', null);
+    res.status(403).json({ error: 'Invalid deployment setup secret.' });
+    return;
+  }
+
+  const cleanEmail =
+    typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      ? email.trim().toLowerCase().slice(0, 120)
+      : 'owner@bitehub.pk';
   const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : 'BITE HUB Owner';
 
-  if (typeof password !== 'string' || password.length < 6) {
-    res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+  const passwordErr = validateStrongPassword(password);
+  if (passwordErr) {
+    res.status(400).json({ error: passwordErr });
     return;
   }
 
@@ -66,16 +123,29 @@ ownerRouter.post('/auth/setup', authLimiter, (req, res) => {
   const passHash = hashPassword(password);
 
   try {
-    const info = db
-      .prepare('INSERT INTO owners (email, name, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run(cleanEmail, cleanName, passHash, now, now);
-    const ownerId = Number(info.lastInsertRowid);
-    const session = createSessionForOwner(ownerId);
-    recordAudit(cleanEmail, 'owner_setup_completed', 'owner', ownerId);
+    const created = db.transaction(() => {
+      const existingCount = (db.prepare('SELECT COUNT(*) as c FROM owners').get() as { c: number }).c;
+      if (existingCount > 0 || getEnvOwnerPassword()) {
+        return null;
+      }
+      const info = db
+        .prepare('INSERT INTO owners (email, name, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .run(cleanEmail, cleanName, passHash, now, now);
+      const ownerId = Number(info.lastInsertRowid);
+      const session = createSessionForOwner(ownerId);
+      recordAudit(cleanEmail, 'owner_setup_completed', 'owner', ownerId);
+      return { ownerId, session };
+    }).immediate();
+
+    if (!created) {
+      res.status(409).json({ error: 'Owner account is already configured.' });
+      return;
+    }
+
     res.status(201).json({
-      token: session.token,
-      expiresAt: session.expiresAt,
-      owner: { id: ownerId, email: cleanEmail, name: cleanName },
+      token: created.session.token,
+      expiresAt: created.session.expiresAt,
+      owner: { id: created.ownerId, email: cleanEmail, name: cleanName },
     });
   } catch {
     res.status(409).json({ error: 'Owner account could not be initialized (already exists).' });
@@ -96,9 +166,8 @@ ownerRouter.post('/auth/login', authLimiter, (req, res) => {
     | undefined;
 
   if (envPass) {
-    const envBuf = Buffer.from(envPass);
-    const actualBuf = Buffer.from(password);
-    if (envBuf.length !== actualBuf.length || !crypto.timingSafeEqual(envBuf, actualBuf)) {
+    if (!safeSecretEquals(envPass, password)) {
+      recordAudit('anonymous', 'owner_login_failed', 'owner', null);
       res.status(401).json({ error: 'Invalid Owner password.' });
       return;
     }
@@ -111,10 +180,11 @@ ownerRouter.post('/auth/login', authLimiter, (req, res) => {
     }
   } else {
     if (!owner) {
-      res.status(400).json({ error: 'Owner account has not been claimed yet.' });
+      res.status(400).json({ error: 'Owner account has not been initialized yet.' });
       return;
     }
     if (!verifyPassword(password, owner.password_hash)) {
+      recordAudit(owner.email, 'owner_login_failed', 'owner', owner.id);
       res.status(401).json({ error: 'Invalid Owner password.' });
       return;
     }
@@ -149,8 +219,13 @@ ownerRouter.post('/auth/change-password', requireOwner, (req: AuthenticatedReque
     return;
   }
   const { currentPassword, newPassword } = req.body ?? {};
-  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 6) {
-    res.status(400).json({ error: 'Current password and a new password (min 6 characters) are required.' });
+  if (typeof currentPassword !== 'string') {
+    res.status(400).json({ error: 'Current password is required.' });
+    return;
+  }
+  const passwordErr = validateStrongPassword(newPassword);
+  if (passwordErr) {
+    res.status(400).json({ error: passwordErr });
     return;
   }
 
@@ -162,8 +237,16 @@ ownerRouter.post('/auth/change-password', requireOwner, (req: AuthenticatedReque
   }
 
   const newHash = hashPassword(newPassword);
-  db.prepare('UPDATE owners SET password_hash = ?, updated_at = ? WHERE id = ?').run(newHash, new Date().toISOString(), owner.id);
-  recordAudit(req.owner!.email, 'owner_password_changed', 'owner', owner.id);
+  const currentRawToken = req.headers.authorization?.slice('Bearer '.length).trim() ?? '';
+  const currentTokenHash = currentRawToken ? hashSessionToken(currentRawToken) : '';
+
+  db.transaction(() => {
+    db.prepare('UPDATE owners SET password_hash = ?, updated_at = ? WHERE id = ?').run(newHash, new Date().toISOString(), owner.id);
+    if (currentTokenHash) {
+      db.prepare('DELETE FROM owner_sessions WHERE owner_id = ? AND token_hash != ?').run(owner.id, currentTokenHash);
+    }
+    recordAudit(req.owner!.email, 'owner_password_changed', 'owner', owner.id);
+  })();
   res.json({ ok: true });
 });
 
@@ -179,18 +262,28 @@ ownerRouter.get('/dashboard', (_req, res) => {
   const todayStats = db
     .prepare(`
       SELECT
-        COUNT(*) as today_orders,
-        COALESCE(SUM(CASE WHEN status NOT IN ('Rejected', 'Cancelled') THEN total_amount ELSE 0 END), 0) as today_sales
-      FROM orders
-      WHERE created_at >= ? AND created_at <= ?
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('Rejected', 'Cancelled') THEN 1 ELSE 0 END), 0) as today_orders,
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('Rejected', 'Cancelled') THEN MAX(0, o.total_amount - COALESCE(p.refund_total, 0)) ELSE 0 END), 0) as today_sales
+      FROM orders o
+      LEFT JOIN (
+        SELECT order_id, COALESCE(SUM(refund_amount), 0) as refund_total
+        FROM payments
+        GROUP BY order_id
+      ) p ON p.order_id = o.id
+      WHERE o.created_at >= ? AND o.created_at <= ?
     `)
     .get(startIso, endIso) as { today_orders: number; today_sales: number };
 
   const totalRevRow = db
     .prepare(`
-      SELECT COALESCE(SUM(total_amount), 0) as total_revenue
-      FROM orders
-      WHERE status NOT IN ('Rejected', 'Cancelled')
+      SELECT COALESCE(SUM(MAX(0, o.total_amount - COALESCE(p.refund_total, 0))), 0) as total_revenue
+      FROM orders o
+      LEFT JOIN (
+        SELECT order_id, COALESCE(SUM(refund_amount), 0) as refund_total
+        FROM payments
+        GROUP BY order_id
+      ) p ON p.order_id = o.id
+      WHERE o.status NOT IN ('Rejected', 'Cancelled')
     `)
     .get() as { total_revenue: number };
 
@@ -235,7 +328,7 @@ ownerRouter.get('/dashboard', (_req, res) => {
     `)
     .all();
 
-  // Last 7 PKT days sales series from real orders
+  // Last 7 PKT days sales series from real orders (excluding rejected/cancelled and net of refunds)
   const salesChart: Array<{ date: string; sales: number; orders: number }> = [];
   const baseDate = new Date(`${labelDate}T12:00:00+05:00`);
   for (let i = 6; i >= 0; i--) {
@@ -245,10 +338,15 @@ ownerRouter.get('/dashboard', (_req, res) => {
     const row = db
       .prepare(`
         SELECT
-          COUNT(*) as orders,
-          COALESCE(SUM(CASE WHEN status NOT IN ('Rejected', 'Cancelled') THEN total_amount ELSE 0 END), 0) as sales
-        FROM orders
-        WHERE created_at >= ? AND created_at <= ?
+          COALESCE(SUM(CASE WHEN o.status NOT IN ('Rejected', 'Cancelled') THEN 1 ELSE 0 END), 0) as orders,
+          COALESCE(SUM(CASE WHEN o.status NOT IN ('Rejected', 'Cancelled') THEN MAX(0, o.total_amount - COALESCE(p.refund_total, 0)) ELSE 0 END), 0) as sales
+        FROM orders o
+        LEFT JOIN (
+          SELECT order_id, COALESCE(SUM(refund_amount), 0) as refund_total
+          FROM payments
+          GROUP BY order_id
+        ) p ON p.order_id = o.id
+        WHERE o.created_at >= ? AND o.created_at <= ?
       `)
       .get(bounds.startIso, bounds.endIso) as { orders: number; sales: number };
     salesChart.push({ date: dStr, sales: row.sales, orders: row.orders });
@@ -351,23 +449,14 @@ ownerRouter.get('/orders', (req, res) => {
 });
 
 ownerRouter.post('/orders/:id/transition', (req: AuthenticatedRequest, res) => {
-  const orderId = Number(req.params.id);
+  const orderId = parsePositiveId(req.params.id);
+  if (!orderId) {
+    res.status(400).json({ error: 'Invalid order ID.' });
+    return;
+  }
+
   const { targetStatus, reason, note } = req.body ?? {};
   const nextStatus = typeof targetStatus === 'string' ? targetStatus.trim() : '';
-
-  const db = getDb();
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined;
-  if (!order) {
-    res.status(404).json({ error: 'Order not found.' });
-    return;
-  }
-
-  const currentStatus = String(order.status);
-  const allowed = VALID_TRANSITIONS[currentStatus] ?? [];
-  if (!allowed.includes(nextStatus)) {
-    res.status(400).json({ error: `Cannot transition order from ${currentStatus} to ${nextStatus}.` });
-    return;
-  }
 
   const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 300) : '';
   if ((nextStatus === 'Rejected' || nextStatus === 'Cancelled') && !cleanReason) {
@@ -375,10 +464,22 @@ ownerRouter.post('/orders/:id/transition', (req: AuthenticatedRequest, res) => {
     return;
   }
 
+  const db = getDb();
   const now = new Date().toISOString();
   const cleanNote = typeof note === 'string' ? note.trim().slice(0, 300) : '';
 
-  db.transaction(() => {
+  const txResult = db.transaction(() => {
+    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as Record<string, unknown> | undefined;
+    if (!order) {
+      return { status: 404, body: { error: 'Order not found.' } };
+    }
+
+    const currentStatus = String(order.status);
+    const allowed = VALID_TRANSITIONS[currentStatus] ?? [];
+    if (!allowed.includes(nextStatus)) {
+      return { status: 400, body: { error: `Cannot transition order from ${currentStatus} to ${nextStatus}.` } };
+    }
+
     db.prepare(`
       UPDATE orders
       SET status = ?,
@@ -434,9 +535,11 @@ ownerRouter.post('/orders/:id/transition', (req: AuthenticatedRequest, res) => {
       to: nextStatus,
       reason: cleanReason || undefined,
     });
-  })();
 
-  res.json({ ok: true, status: nextStatus });
+    return { status: 200, body: { ok: true, status: nextStatus } };
+  }).immediate();
+
+  res.status(txResult.status).json(txResult.body);
 });
 
 // ---------------- MENU MANAGEMENT ----------------
@@ -481,7 +584,11 @@ ownerRouter.post('/categories', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.put('/categories/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid category ID.' });
+    return;
+  }
   const { name, description, sortOrder, isActive } = req.body ?? {};
   const db = getDb();
   db.prepare(`
@@ -492,9 +599,9 @@ ownerRouter.put('/categories/:id', (req: AuthenticatedRequest, res) => {
         is_active = COALESCE(?, is_active)
     WHERE id = ?
   `).run(
-    typeof name === 'string' && name.trim() ? name.trim() : null,
-    typeof description === 'string' ? description.trim() || null : null,
-    sortOrder !== undefined ? Number(sortOrder) : null,
+    typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : null,
+    typeof description === 'string' ? description.trim().slice(0, 400) || null : null,
+    sortOrder !== undefined && Number.isFinite(Number(sortOrder)) ? Number(sortOrder) : null,
     isActive !== undefined ? (isActive ? 1 : 0) : null,
     id
   );
@@ -515,14 +622,33 @@ ownerRouter.post('/products', (req: AuthenticatedRequest, res) => {
     variants,
   } = req.body ?? {};
 
-  if (!categoryId || typeof name !== 'string' || !name.trim()) {
-    res.status(400).json({ error: 'Category and product name are required.' });
+  const catId = parsePositiveId(categoryId);
+  if (!catId || typeof name !== 'string' || !name.trim()) {
+    res.status(400).json({ error: 'Valid category and product name are required.' });
+    return;
+  }
+
+  const sanitizedImg = sanitizeImageUrl(imageUrl);
+  if (sanitizedImg === 'INVALID') {
+    res.status(400).json({ error: 'Invalid image URL. Only uploaded local images or HTTPS image URLs are allowed.' });
+    return;
+  }
+
+  const parsedBase = basePrice !== null && basePrice !== undefined && basePrice !== '' ? Number(basePrice) : null;
+  const parsedCost = costPrice !== null && costPrice !== undefined && costPrice !== '' ? Number(costPrice) : null;
+  if ((parsedBase !== null && (!Number.isFinite(parsedBase) || parsedBase < 0)) || (parsedCost !== null && (!Number.isFinite(parsedCost) || parsedCost < 0))) {
+    res.status(400).json({ error: 'Prices must be non-negative numbers.' });
     return;
   }
 
   const db = getDb();
+  const catExists = db.prepare('SELECT id FROM categories WHERE id = ?').get(catId);
+  if (!catExists) {
+    res.status(404).json({ error: 'Category not found.' });
+    return;
+  }
+
   const now = new Date().toISOString();
-  const cleanImg = typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : null;
 
   const productId = db.transaction(() => {
     const info = db
@@ -534,13 +660,13 @@ ownerRouter.post('/products', (req: AuthenticatedRequest, res) => {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 99, ?, ?)
       `)
       .run(
-        Number(categoryId),
-        name.trim(),
-        typeof description === 'string' ? description.trim() || null : null,
-        cleanImg,
-        cleanImg ? 'supplied' : 'awaiting_owner',
-        basePrice !== null && basePrice !== undefined && basePrice !== '' ? Number(basePrice) : null,
-        costPrice !== null && costPrice !== undefined && costPrice !== '' ? Number(costPrice) : null,
+        catId,
+        name.trim().slice(0, 120),
+        typeof description === 'string' ? description.trim().slice(0, 500) || null : null,
+        sanitizedImg,
+        sanitizedImg ? 'supplied' : 'awaiting_owner',
+        parsedBase,
+        parsedCost,
         isAvailable === false ? 0 : 1,
         allowInstructions === false ? 0 : 1,
         now,
@@ -553,12 +679,14 @@ ownerRouter.post('/products', (req: AuthenticatedRequest, res) => {
         'INSERT INTO product_variants (product_id, name, price, cost_price, is_available, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
       );
       variants.forEach((v: Record<string, unknown>, idx: number) => {
-        if (typeof v.name === 'string' && v.name.trim() && Number(v.price) >= 0) {
+        if (typeof v.name === 'string' && v.name.trim() && Number.isFinite(Number(v.price)) && Number(v.price) >= 0) {
           insVar.run(
             pid,
-            v.name.trim(),
+            v.name.trim().slice(0, 60),
             Number(v.price),
-            v.cost_price !== null && v.cost_price !== undefined && v.cost_price !== '' ? Number(v.cost_price) : null,
+            v.cost_price !== null && v.cost_price !== undefined && v.cost_price !== '' && Number.isFinite(Number(v.cost_price)) && Number(v.cost_price) >= 0
+              ? Number(v.cost_price)
+              : null,
             v.is_available === false ? 0 : 1,
             idx + 1
           );
@@ -573,7 +701,12 @@ ownerRouter.post('/products', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.put('/products/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid product ID.' });
+    return;
+  }
+
   const {
     categoryId,
     name,
@@ -587,6 +720,19 @@ ownerRouter.put('/products/:id', (req: AuthenticatedRequest, res) => {
     variants,
   } = req.body ?? {};
 
+  const sanitizedImg = sanitizeImageUrl(imageUrl);
+  if (sanitizedImg === 'INVALID') {
+    res.status(400).json({ error: 'Invalid image URL. Only uploaded local images or HTTPS image URLs are allowed.' });
+    return;
+  }
+
+  const parsedBase = basePrice !== null && basePrice !== undefined && basePrice !== '' ? Number(basePrice) : null;
+  const parsedCost = costPrice !== null && costPrice !== undefined && costPrice !== '' ? Number(costPrice) : null;
+  if ((parsedBase !== null && (!Number.isFinite(parsedBase) || parsedBase < 0)) || (parsedCost !== null && (!Number.isFinite(parsedCost) || parsedCost < 0))) {
+    res.status(400).json({ error: 'Prices must be non-negative numbers.' });
+    return;
+  }
+
   const db = getDb();
   const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(id);
   if (!existing) {
@@ -594,8 +740,13 @@ ownerRouter.put('/products/:id', (req: AuthenticatedRequest, res) => {
     return;
   }
 
+  const catId = categoryId !== undefined && categoryId !== null ? parsePositiveId(categoryId) : null;
+  if (categoryId !== undefined && categoryId !== null && !catId) {
+    res.status(400).json({ error: 'Invalid category ID.' });
+    return;
+  }
+
   const now = new Date().toISOString();
-  const cleanImg = typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : null;
 
   db.transaction(() => {
     db.prepare(`
@@ -614,13 +765,13 @@ ownerRouter.put('/products/:id', (req: AuthenticatedRequest, res) => {
           updated_at = ?
       WHERE id = ?
     `).run(
-      categoryId ? Number(categoryId) : null,
-      typeof name === 'string' && name.trim() ? name.trim() : null,
-      typeof description === 'string' ? description.trim() || null : null,
-      cleanImg,
-      cleanImg ? 'supplied' : 'awaiting_owner',
-      basePrice !== null && basePrice !== undefined && basePrice !== '' ? Number(basePrice) : null,
-      costPrice !== null && costPrice !== undefined && costPrice !== '' ? Number(costPrice) : null,
+      catId,
+      typeof name === 'string' && name.trim() ? name.trim().slice(0, 120) : null,
+      typeof description === 'string' ? description.trim().slice(0, 500) || null : null,
+      sanitizedImg,
+      sanitizedImg ? 'supplied' : 'awaiting_owner',
+      parsedBase,
+      parsedCost,
       isAvailable === false ? 0 : 1,
       needsClarification ? 1 : 0,
       needsClarification ? 1 : 0,
@@ -635,12 +786,14 @@ ownerRouter.put('/products/:id', (req: AuthenticatedRequest, res) => {
         'INSERT INTO product_variants (product_id, name, price, cost_price, is_available, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
       );
       variants.forEach((v: Record<string, unknown>, idx: number) => {
-        if (typeof v.name === 'string' && v.name.trim() && Number(v.price) >= 0) {
+        if (typeof v.name === 'string' && v.name.trim() && Number.isFinite(Number(v.price)) && Number(v.price) >= 0) {
           insVar.run(
             id,
-            v.name.trim(),
+            v.name.trim().slice(0, 60),
             Number(v.price),
-            v.cost_price !== null && v.cost_price !== undefined && v.cost_price !== '' ? Number(v.cost_price) : null,
+            v.cost_price !== null && v.cost_price !== undefined && v.cost_price !== '' && Number.isFinite(Number(v.cost_price)) && Number(v.cost_price) >= 0
+              ? Number(v.cost_price)
+              : null,
             v.is_available === false ? 0 : 1,
             idx + 1
           );
@@ -654,7 +807,11 @@ ownerRouter.put('/products/:id', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.patch('/products/:id/availability', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid product ID.' });
+    return;
+  }
   const { isAvailable } = req.body ?? {};
   const db = getDb();
   db.prepare('UPDATE products SET is_available = ?, updated_at = ? WHERE id = ?').run(isAvailable ? 1 : 0, new Date().toISOString(), id);
@@ -663,7 +820,11 @@ ownerRouter.patch('/products/:id/availability', (req: AuthenticatedRequest, res)
 });
 
 ownerRouter.delete('/products/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid product ID.' });
+    return;
+  }
   const db = getDb();
   db.prepare('DELETE FROM products WHERE id = ?').run(id);
   recordAudit(req.owner!.email, 'product_deleted', 'product', id);
@@ -672,20 +833,24 @@ ownerRouter.delete('/products/:id', (req: AuthenticatedRequest, res) => {
 
 ownerRouter.post('/addons', (req: AuthenticatedRequest, res) => {
   const { productId, categoryId, name, price } = req.body ?? {};
-  if (typeof name !== 'string' || !name.trim() || Number(price) < 0) {
+  if (typeof name !== 'string' || !name.trim() || !Number.isFinite(Number(price)) || Number(price) < 0) {
     res.status(400).json({ error: 'Add-on name and non-negative price are required.' });
     return;
   }
   const db = getDb();
   const info = db
     .prepare('INSERT INTO product_addons (product_id, category_id, name, price, is_available, sort_order) VALUES (?, ?, ?, ?, 1, 1)')
-    .run(productId ? Number(productId) : null, categoryId ? Number(categoryId) : null, name.trim(), Number(price));
+    .run(productId ? parsePositiveId(productId) : null, categoryId ? parsePositiveId(categoryId) : null, name.trim().slice(0, 80), Number(price));
   recordAudit(req.owner!.email, 'addon_created', 'addon', Number(info.lastInsertRowid), { name, price });
   res.status(201).json({ id: Number(info.lastInsertRowid) });
 });
 
 ownerRouter.delete('/addons/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid add-on ID.' });
+    return;
+  }
   const db = getDb();
   db.prepare('DELETE FROM product_addons WHERE id = ?').run(id);
   recordAudit(req.owner!.email, 'addon_deleted', 'addon', id);
@@ -705,27 +870,52 @@ ownerRouter.post('/upload-image', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const buffer = Buffer.from(match[2], 'base64');
-  if (buffer.length > 2.5 * 1024 * 1024) {
+  const declaredSubtype = match[1].toLowerCase();
+  const base64Body = match[2];
+  if (base64Body.length > 3_600_000) {
     res.status(400).json({ error: 'Image file size must be under 2.5 MB.' });
     return;
   }
 
-  // Verify magic bytes
+  const buffer = Buffer.from(base64Body, 'base64');
+  if (buffer.length < 12 || buffer.length > 2.5 * 1024 * 1024) {
+    res.status(400).json({ error: 'Image file size must be between 12 bytes and 2.5 MB.' });
+    return;
+  }
+
+  // Strictly verify magic bytes AND ensure content matches declared MIME subtype
   const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  const isPng = buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
-  const isWebp = buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP';
-  if (!isJpeg && !isPng && !isWebp) {
-    res.status(400).json({ error: 'File contents do not match a valid JPEG, PNG, or WEBP image.' });
+  const isPng =
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a;
+  const isWebp =
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  const mimeMatches =
+    ((declaredSubtype === 'jpeg' || declaredSubtype === 'jpg') && isJpeg) ||
+    (declaredSubtype === 'png' && isPng) ||
+    (declaredSubtype === 'webp' && isWebp);
+
+  if (!mimeMatches) {
+    res.status(400).json({ error: 'File contents do not match the declared JPEG, PNG, or WEBP image format.' });
     return;
   }
 
   const ext = isPng ? 'png' : isWebp ? 'webp' : 'jpg';
-  const safeBase = (typeof filename === 'string' ? filename : 'menu_item')
+  const cleanedBase = (typeof filename === 'string' ? filename : 'menu_item')
+    .replace(/\.[^.]+$/, '')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
-    .slice(0, 40);
-  const outName = `${safeBase}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}.${ext}`;
-  const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
+    .replace(/^\.+/, '')
+    .slice(0, 40) || 'menu_item';
+  const outName = `${cleanedBase}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
+  const uploadsDir = getUploadsDir();
   fs.mkdirSync(uploadsDir, { recursive: true });
   const resolvedOut = path.resolve(uploadsDir, outName);
 
@@ -735,7 +925,7 @@ ownerRouter.post('/upload-image', (req: AuthenticatedRequest, res) => {
   }
 
   fs.writeFileSync(resolvedOut, buffer);
-  recordAudit(req.owner!.email, 'menu_image_uploaded', 'upload', outName);
+  recordAudit(req.owner!.email, 'menu_image_uploaded', 'upload', outName, { bytes: buffer.length, ext });
   res.json({ url: `/uploads/${outName}` });
 });
 
@@ -805,11 +995,11 @@ ownerRouter.post('/tables', (req: AuthenticatedRequest, res) => {
 
   const db = getDb();
   const now = new Date().toISOString();
-  const token = `BH-T${num}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+  const token = `BH-T${num}-${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
   try {
     const info = db
       .prepare('INSERT INTO dining_tables (table_number, label, qr_token, capacity, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-      .run(num, typeof label === 'string' && label.trim() ? label.trim() : `Table ${num}`, token, Number(capacity) || 4, now, now);
+      .run(num, typeof label === 'string' && label.trim() ? label.trim().slice(0, 40) : `Table ${num}`, token, Number(capacity) || 4, now, now);
     recordAudit(req.owner!.email, 'table_created', 'table', Number(info.lastInsertRowid), { tableNumber: num });
     res.status(201).json({ id: Number(info.lastInsertRowid) });
   } catch {
@@ -818,7 +1008,11 @@ ownerRouter.post('/tables', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.put('/tables/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid table ID.' });
+    return;
+  }
   const { label, capacity, isActive } = req.body ?? {};
   const db = getDb();
   db.prepare(`
@@ -829,8 +1023,8 @@ ownerRouter.put('/tables/:id', (req: AuthenticatedRequest, res) => {
         updated_at = ?
     WHERE id = ?
   `).run(
-    typeof label === 'string' && label.trim() ? label.trim() : null,
-    capacity !== undefined ? Number(capacity) : null,
+    typeof label === 'string' && label.trim() ? label.trim().slice(0, 40) : null,
+    capacity !== undefined && Number.isInteger(Number(capacity)) && Number(capacity) > 0 ? Number(capacity) : null,
     isActive !== undefined ? (isActive ? 1 : 0) : null,
     new Date().toISOString(),
     id
@@ -840,16 +1034,20 @@ ownerRouter.put('/tables/:id', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.post('/tables/:id/regenerate-qr', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid table ID.' });
+    return;
+  }
   const db = getDb();
   const table = db.prepare('SELECT table_number FROM dining_tables WHERE id = ?').get(id) as { table_number: number } | undefined;
   if (!table) {
     res.status(404).json({ error: 'Table not found.' });
     return;
   }
-  const newToken = `BH-T${table.table_number}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+  const newToken = `BH-T${table.table_number}-${crypto.randomBytes(12).toString('hex').toUpperCase()}`;
   db.prepare('UPDATE dining_tables SET qr_token = ?, updated_at = ? WHERE id = ?').run(newToken, new Date().toISOString(), id);
-  recordAudit(req.owner!.email, 'table_qr_regenerated', 'table', id);
+  recordAudit(req.owner!.email, 'table_qr_regenerated', 'table', id, { tableNumber: table.table_number });
   res.json({ ok: true, qr_token: newToken });
 });
 
@@ -874,21 +1072,49 @@ ownerRouter.get('/payments', (req, res) => {
 });
 
 ownerRouter.post('/payments/:id/verify', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
-  const { transactionReference } = req.body ?? {};
-  const db = getDb();
-  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as Record<string, unknown> | undefined;
-  if (!payment) {
-    res.status(404).json({ error: 'Payment record not found.' });
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid payment ID.' });
     return;
   }
-
+  const { transactionReference } = req.body ?? {};
+  const db = getDb();
   const now = new Date().toISOString();
-  const cleanRef = typeof transactionReference === 'string' && transactionReference.trim()
-    ? transactionReference.trim().slice(0, 80)
-    : payment.transaction_reference;
 
-  db.transaction(() => {
+  const txResult = db.transaction(() => {
+    const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!payment) {
+      return { status: 404, body: { error: 'Payment record not found.' } };
+    }
+
+    if (payment.status === 'Verified' || payment.status === 'Refunded') {
+      return { status: 409, body: { error: `Payment is already ${String(payment.status)}.` } };
+    }
+
+    const order = db.prepare('SELECT id, status FROM orders WHERE id = ?').get(Number(payment.order_id)) as
+      | { id: number; status: string }
+      | undefined;
+    if (!order || order.status === 'Rejected' || order.status === 'Cancelled') {
+      return { status: 409, body: { error: `Cannot verify payment for a ${order?.status ?? 'missing'} order.` } };
+    }
+
+    const cleanRef =
+      typeof transactionReference === 'string' && transactionReference.trim()
+        ? transactionReference.trim().slice(0, 64)
+        : (payment.transaction_reference as string | null);
+
+    if (cleanRef && (payment.method === 'Easypaisa' || payment.method === 'JazzCash')) {
+      const dupVerified = db
+        .prepare("SELECT order_number FROM payments WHERE LOWER(transaction_reference) = LOWER(?) AND id != ? AND status = 'Verified' LIMIT 1")
+        .get(cleanRef, id) as { order_number: string } | undefined;
+      if (dupVerified) {
+        return {
+          status: 409,
+          body: { error: `Transaction reference ${cleanRef} is already verified on order ${dupVerified.order_number}.` },
+        };
+      }
+    }
+
     db.prepare(`
       UPDATE payments
       SET status = 'Verified', transaction_reference = ?, verified_by = ?, verified_at = ?, updated_at = ?
@@ -908,57 +1134,89 @@ ownerRouter.post('/payments/:id/verify', (req: AuthenticatedRequest, res) => {
       now
     );
 
-    recordAudit(req.owner!.email, 'payment_verified', 'payment', id, { orderNumber: payment.order_number, amount: payment.amount });
-  })();
+    recordAudit(req.owner!.email, 'payment_verified', 'payment', id, {
+      orderNumber: payment.order_number,
+      previousStatus: payment.status,
+      amount: payment.amount,
+      transactionReference: cleanRef || null,
+    });
 
-  res.json({ ok: true });
+    return { status: 200, body: { ok: true } };
+  }).immediate();
+
+  res.status(txResult.status).json(txResult.body);
 });
 
 ownerRouter.post('/payments/:id/fail', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
-  const db = getDb();
-  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as Record<string, unknown> | undefined;
-  if (!payment) {
-    res.status(404).json({ error: 'Payment record not found.' });
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid payment ID.' });
     return;
   }
+  const db = getDb();
   const now = new Date().toISOString();
-  db.transaction(() => {
+
+  const txResult = db.transaction(() => {
+    const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!payment) {
+      return { status: 404, body: { error: 'Payment record not found.' } };
+    }
+    if (payment.status !== 'Pending' && payment.status !== 'Submitted') {
+      return { status: 409, body: { error: `Only Pending or Submitted payments can be marked Failed (current: ${String(payment.status)}).` } };
+    }
+
     db.prepare("UPDATE payments SET status = 'Failed', updated_at = ? WHERE id = ?").run(now, id);
     db.prepare("UPDATE orders SET payment_status = 'Failed', updated_at = ? WHERE id = ?").run(now, Number(payment.order_id));
-    recordAudit(req.owner!.email, 'payment_marked_failed', 'payment', id);
-  })();
-  res.json({ ok: true });
+    recordAudit(req.owner!.email, 'payment_marked_failed', 'payment', id, {
+      orderNumber: payment.order_number,
+      previousStatus: payment.status,
+    });
+    return { status: 200, body: { ok: true } };
+  }).immediate();
+
+  res.status(txResult.status).json(txResult.body);
 });
 
 ownerRouter.post('/payments/:id/refund', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid payment ID.' });
+    return;
+  }
   const { refundAmount, reason } = req.body ?? {};
   const db = getDb();
-  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as Record<string, unknown> | undefined;
-  if (!payment) {
-    res.status(404).json({ error: 'Payment record not found.' });
-    return;
-  }
-  const amount = refundAmount !== undefined ? Number(refundAmount) : Number(payment.amount);
-  if (Number.isNaN(amount) || amount <= 0 || amount > Number(payment.amount)) {
-    res.status(400).json({ error: 'Invalid refund amount.' });
-    return;
-  }
-  const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 250) : 'Owner refund recorded';
   const now = new Date().toISOString();
 
-  db.transaction(() => {
+  const txResult = db.transaction(() => {
+    const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!payment) {
+      return { status: 404, body: { error: 'Payment record not found.' } };
+    }
+    if (payment.status !== 'Verified') {
+      return { status: 409, body: { error: `Only Verified payments can be refunded (current: ${String(payment.status)}).` } };
+    }
+
+    const amount = refundAmount !== undefined ? Number(refundAmount) : Number(payment.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(payment.amount)) {
+      return { status: 400, body: { error: 'Invalid refund amount.' } };
+    }
+    const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 250) : 'Owner refund recorded';
+
     db.prepare(`
       UPDATE payments
       SET status = 'Refunded', refund_amount = ?, refund_reason = ?, refunded_at = ?, updated_at = ?
       WHERE id = ?
     `).run(amount, cleanReason, now, now, id);
     db.prepare("UPDATE orders SET payment_status = 'Refunded', updated_at = ? WHERE id = ?").run(now, Number(payment.order_id));
-    recordAudit(req.owner!.email, 'payment_refunded', 'payment', id, { amount, reason: cleanReason });
-  })();
+    recordAudit(req.owner!.email, 'payment_refunded', 'payment', id, {
+      orderNumber: payment.order_number,
+      amount,
+      reason: cleanReason,
+    });
+    return { status: 200, body: { ok: true } };
+  }).immediate();
 
-  res.json({ ok: true });
+  res.status(txResult.status).json(txResult.body);
 });
 
 // ---------------- EXPENSE MANAGEMENT ----------------
@@ -1005,7 +1263,11 @@ ownerRouter.post('/expenses', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.put('/expenses/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid expense ID.' });
+    return;
+  }
   const { category, amount, expenseDate, description } = req.body ?? {};
   const db = getDb();
   db.prepare(`
@@ -1017,8 +1279,8 @@ ownerRouter.put('/expenses/:id', (req: AuthenticatedRequest, res) => {
         updated_at = ?
     WHERE id = ?
   `).run(
-    typeof category === 'string' && category.trim() ? category.trim() : null,
-    amount !== undefined && Number(amount) > 0 ? Number(amount) : null,
+    typeof category === 'string' && category.trim() ? category.trim().slice(0, 60) : null,
+    amount !== undefined && Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : null,
     typeof expenseDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(expenseDate) ? expenseDate : null,
     typeof description === 'string' && description.trim() ? description.trim().slice(0, 300) : null,
     new Date().toISOString(),
@@ -1029,7 +1291,11 @@ ownerRouter.put('/expenses/:id', (req: AuthenticatedRequest, res) => {
 });
 
 ownerRouter.delete('/expenses/:id', (req: AuthenticatedRequest, res) => {
-  const id = Number(req.params.id);
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: 'Invalid expense ID.' });
+    return;
+  }
   const db = getDb();
   db.prepare('DELETE FROM expenses WHERE id = ?').run(id);
   recordAudit(req.owner!.email, 'expense_deleted', 'expense', id);
@@ -1057,11 +1323,16 @@ function buildReportsData(period: string) {
     .prepare(`
       SELECT
         COUNT(*) as order_count,
-        COALESCE(SUM(total_amount), 0) as total_revenue,
-        COALESCE(AVG(total_amount), 0) as avg_order_value
-      FROM orders
-      WHERE status NOT IN ('Rejected', 'Cancelled')
-        AND created_at >= ? AND created_at <= ?
+        COALESCE(SUM(MAX(0, o.total_amount - COALESCE(p.refund_total, 0))), 0) as total_revenue,
+        COALESCE(AVG(MAX(0, o.total_amount - COALESCE(p.refund_total, 0))), 0) as avg_order_value
+      FROM orders o
+      LEFT JOIN (
+        SELECT order_id, COALESCE(SUM(refund_amount), 0) as refund_total
+        FROM payments
+        GROUP BY order_id
+      ) p ON p.order_id = o.id
+      WHERE o.status NOT IN ('Rejected', 'Cancelled')
+        AND o.created_at >= ? AND o.created_at <= ?
     `)
     .get(startIso, endIso) as { order_count: number; total_revenue: number; avg_order_value: number };
 
@@ -1123,10 +1394,12 @@ function buildReportsData(period: string) {
 
   const paymentBreakdown = db
     .prepare(`
-      SELECT method, status, COUNT(*) as count, COALESCE(SUM(amount), 0) as total
-      FROM payments
-      WHERE created_at >= ? AND created_at <= ?
-      GROUP BY method, status
+      SELECT p.method, p.status, COUNT(*) as count, COALESCE(SUM(p.amount), 0) as total
+      FROM payments p
+      JOIN orders o ON o.id = p.order_id
+      WHERE o.status NOT IN ('Rejected', 'Cancelled')
+        AND p.created_at >= ? AND p.created_at <= ?
+      GROUP BY p.method, p.status
       ORDER BY total DESC
     `)
     .all(startIso, endIso);
@@ -1155,12 +1428,12 @@ function buildReportsData(period: string) {
 }
 
 ownerRouter.get('/reports', (req, res) => {
-  const period = typeof req.query.period === 'string' ? req.query.period : 'monthly';
+  const period = typeof req.query.period === 'string' && ['daily', 'weekly', 'monthly', 'all'].includes(req.query.period) ? req.query.period : 'monthly';
   res.json(buildReportsData(period));
 });
 
 ownerRouter.get('/reports/export-csv', (req, res) => {
-  const period = typeof req.query.period === 'string' ? req.query.period : 'monthly';
+  const period = typeof req.query.period === 'string' && ['daily', 'weekly', 'monthly', 'all'].includes(req.query.period) ? req.query.period : 'monthly';
   const data = buildReportsData(period);
   const lines = [
     ['BITE HUB Financial Report', `Period: ${period}`, `Range: ${data.dateRange.from} to ${data.dateRange.to}`].join(','),
@@ -1175,12 +1448,12 @@ ownerRouter.get('/reports/export-csv', (req, res) => {
     '',
     'Best Selling Products,Quantity Sold,Revenue (PKR)',
     ...(data.bestSelling as Array<{ product_name: string; quantity_sold: number; revenue: number }>).map(
-      (b) => `"${b.product_name.replace(/"/g, '""')}",${b.quantity_sold},${b.revenue}`
+      (b) => `${escapeCsvCell(b.product_name)},${b.quantity_sold},${b.revenue}`
     ),
     '',
     'Category Performance,Items Sold,Revenue (PKR)',
     ...(data.categoryPerformance as Array<{ category_name: string; items_sold: number; revenue: number }>).map(
-      (c) => `"${c.category_name.replace(/"/g, '""')}",${c.items_sold},${c.revenue}`
+      (c) => `${escapeCsvCell(c.category_name)},${c.items_sold},${c.revenue}`
     ),
   ];
 
@@ -1202,6 +1475,26 @@ ownerRouter.put('/settings', (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const b = req.body ?? {};
   const now = new Date().toISOString();
+
+  if (b.tax_rate !== undefined && (!Number.isFinite(Number(b.tax_rate)) || Number(b.tax_rate) < 0 || Number(b.tax_rate) > 100)) {
+    res.status(400).json({ error: 'Tax rate must be between 0 and 100.' });
+    return;
+  }
+  if (
+    b.service_charge_rate !== undefined &&
+    (!Number.isFinite(Number(b.service_charge_rate)) || Number(b.service_charge_rate) < 0 || Number(b.service_charge_rate) > 100)
+  ) {
+    res.status(400).json({ error: 'Service charge rate must be between 0 and 100.' });
+    return;
+  }
+  if (b.opening_time !== undefined && (typeof b.opening_time !== 'string' || !/^\d{2}:\d{2}$/.test(b.opening_time))) {
+    res.status(400).json({ error: 'Opening time must be in 24-hour HH:MM format.' });
+    return;
+  }
+  if (b.closing_time !== undefined && (typeof b.closing_time !== 'string' || !/^\d{2}:\d{2}$/.test(b.closing_time))) {
+    res.status(400).json({ error: 'Closing time must be in 24-hour HH:MM format.' });
+    return;
+  }
 
   db.prepare(`
     UPDATE business_settings
@@ -1263,16 +1556,19 @@ ownerRouter.get('/backup', (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const snapshot = {
     exportedAt: new Date().toISOString(),
+    schemaMigrations: db.prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC').all(),
     businessSettings: db.prepare('SELECT * FROM business_settings').all(),
     tables: db.prepare('SELECT id, table_number, label, capacity, is_active, created_at FROM dining_tables').all(),
     categories: db.prepare('SELECT * FROM categories').all(),
     products: db.prepare('SELECT * FROM products').all(),
     productVariants: db.prepare('SELECT * FROM product_variants').all(),
     productAddons: db.prepare('SELECT * FROM product_addons').all(),
-    orders: db.prepare('SELECT id, order_number, table_number, status, subtotal, tax_amount, service_charge_amount, total_amount, payment_method, payment_status, created_at FROM orders').all(),
+    orders: db.prepare('SELECT id, order_number, table_number, status, rejection_reason, cancellation_reason, special_instructions, subtotal, tax_amount, service_charge_amount, total_amount, payment_method, payment_status, created_at, updated_at FROM orders').all(),
     orderItems: db.prepare('SELECT * FROM order_items').all(),
+    orderStatusHistory: db.prepare('SELECT * FROM order_status_history').all(),
     payments: db.prepare('SELECT * FROM payments').all(),
     expenses: db.prepare('SELECT * FROM expenses').all(),
+    auditLogs: db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 500').all(),
   };
 
   recordAudit(req.owner!.email, 'database_backup_exported', 'system', null);
