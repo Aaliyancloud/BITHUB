@@ -247,9 +247,9 @@ export function ProductDetailModal({
               type="button"
               disabled={!product.is_available}
               onClick={handleConfirm}
-              className="flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#D4AF37] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center gap-2"
+              className="flex-1 min-h-[46px] px-5 py-2.5 rounded-lg bg-[#D4AF37] border-b-[3px] border-[#9A7818] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] active:translate-y-[1px] disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>{initialItem ? 'Update Item' : 'Add to Bag'}</span>
+              <span>{initialItem ? 'Update Bite' : 'Add to Order Bag'}</span>
               <span className="font-mono-num">· {formatPkr(totalPrice)}</span>
             </button>
           </div>

@@ -2,15 +2,18 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowRight,
+  ChefHat,
   Clock,
   Flame,
   Lock,
   MapPin,
   MessageCircle,
   Phone,
+  Pizza,
   Search,
   Sparkles,
   Utensils,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -225,14 +228,15 @@ export function CustomerLandingAndMenu({
                 )}
               </div>
 
-              {/* Primary CTA + Quick Contact */}
+              {/* Primary CTA + Quick Contact (Fast-Food Craft Buttons) */}
               <div className="gs-hero-stagger flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1">
                 <button
                   type="button"
                   onClick={() => scrollWithGlobalLenis('menu')}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[46px] rounded-lg bg-[#D4AF37] border-b-[3px] border-[#9A7818] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] active:translate-y-[1px] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <span>Explore Menu</span>
+                  <Pizza className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Explore Hot Menu</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
@@ -243,10 +247,10 @@ export function CustomerLandingAndMenu({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[46px] rounded-lg border border-[#D4AF37]/35 text-[#F7F4EC] text-sm font-medium hover:border-[#D4AF37] hover:text-[#F0D98A] transition-colors duration-150 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[46px] rounded-lg bg-[#181714] border border-[#D4AF37]/40 border-b-2 border-b-[#D4AF37]/60 text-[#F7F4EC] text-sm font-medium hover:border-[#D4AF37] hover:text-[#F0D98A] active:translate-y-[1px] transition-all duration-150 whitespace-nowrap shrink-0"
                 >
                   <MessageCircle className="w-4 h-4 text-[#D4AF37]" />
-                  <span>WhatsApp Café</span>
+                  <span>WhatsApp Kitchen</span>
                 </a>
               </div>
 
@@ -287,8 +291,8 @@ export function CustomerLandingAndMenu({
                 </div>
               </div>
 
-              {/* Floating Offset Secondary Frame (Desktop) */}
-              <div className="gs-hero-parallax-float hidden sm:block absolute -bottom-4 left-0 w-44 md:w-52 aspect-[4/3] rounded-xl overflow-hidden border border-[#D4AF37]/45 bg-[#111111] shadow-2xl">
+              {/* Floating Offset Secondary Frame (Visible on Mobile + Desktop with Parallax) */}
+              <div className="gs-hero-parallax-float gs-hero-float-badge absolute -bottom-3 left-2 sm:-bottom-4 sm:left-0 w-32 sm:w-44 md:w-52 aspect-[4/3] rounded-xl overflow-hidden border border-[#D4AF37]/50 bg-[#111111] shadow-2xl">
                 <img
                   src="/src/assets/images/cafe_stone_oven_flame_1796136127814.jpg"
                   alt="High-heat stone oven baking crust at BITE HUB"
@@ -296,22 +300,23 @@ export function CustomerLandingAndMenu({
                   decoding="async"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
-                <p className="absolute bottom-2.5 left-3 text-[11px] font-medium text-[#F0D98A]">
-                  Stone Oven Craft
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+                <p className="absolute bottom-2 left-2.5 text-[10px] sm:text-[11px] font-medium text-[#F0D98A]">
+                  Chef Ali Shair · Oven Craft
                 </p>
               </div>
             </div>
           </div>
 
           {/* Scroll Transition Cue */}
-          <div className="mt-10 pt-6 border-t border-[#D4AF37]/15 flex items-center justify-between text-xs text-[#A7A7A7]">
-            <span>Scroll to explore our kitchen story &amp; full menu</span>
+          <div className="mt-8 sm:mt-10 pt-5 sm:pt-6 border-t border-[#D4AF37]/15 flex items-center justify-between gap-3 text-xs text-[#A7A7A7]">
+            <span className="truncate">Scroll for Chef Ali Shair&apos;s kitchen &amp; menu</span>
             <button
               type="button"
               onClick={() => scrollWithGlobalLenis('about')}
-              className="inline-flex items-center gap-1.5 text-[#F0D98A] hover:text-[#D4AF37] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181714] border border-[#D4AF37]/30 text-[#F0D98A] hover:bg-[#D4AF37] hover:text-[#111111] transition-colors cursor-pointer shrink-0"
             >
+              <Flame className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Our Craft</span>
               <ArrowDown className="w-3.5 h-3.5" />
             </button>
@@ -340,7 +345,7 @@ export function CustomerLandingAndMenu({
               <div className="gs-scroll-line h-[1px] w-full bg-gradient-to-r from-[#D4AF37] via-[#D4AF37]/30 to-transparent" />
 
               <p className="gs-reveal-section text-sm sm:text-base text-[#A7A7A7] leading-relaxed">
-                Located at Adda Parmat on BWP Road near PSO Pump, BITE HUB brings stone-baked specialty pizzas, loaded fries, smoky paratha rolls, and crispy burgers to a focused 3-table dine-in setting.
+                Led by owner <strong className="text-[#F7F4EC] font-medium">Chef Ali Shair</strong> at Adda Parmat on BWP Road near PSO Pump, BITE HUB brings stone-baked specialty pizzas, loaded fries, smoky paratha rolls, and crispy burgers to a focused 3-table dine-in setting.
               </p>
 
               <div className="gs-reveal-section grid grid-cols-2 gap-6 pt-2 border-t border-[#2C2923]">
@@ -351,9 +356,9 @@ export function CustomerLandingAndMenu({
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-[#A7A7A7]">Dining Model</p>
+                  <p className="text-xs uppercase tracking-wider text-[#A7A7A7]">Host &amp; Dining</p>
                   <p className="text-sm sm:text-base font-semibold text-[#F7F4EC] mt-1">
-                    Dine-In · 3 Tables
+                    Chef Ali Shair · 3 Tables
                   </p>
                 </div>
               </div>
@@ -362,8 +367,9 @@ export function CustomerLandingAndMenu({
                 <button
                   type="button"
                   onClick={() => scrollWithGlobalLenis('menu')}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#F0D98A] hover:text-[#D4AF37] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-lg bg-[#1B1B1B] border border-[#D4AF37]/40 border-b-2 border-b-[#D4AF37] text-sm font-semibold text-[#F0D98A] hover:bg-[#D4AF37] hover:text-[#111111] active:translate-y-[1px] transition-all cursor-pointer"
                 >
+                  <ChefHat className="w-4 h-4" aria-hidden="true" />
                   <span>Jump to Full Menu</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -443,23 +449,30 @@ export function CustomerLandingAndMenu({
 
           <div className="gs-scroll-line h-[1px] w-full bg-gradient-to-r from-[#D4AF37]/60 via-[#2C2923] to-transparent" />
 
-          {/* Category Navigation Tabs */}
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-1" role="tablist" aria-label="Menu categories">
+          {/* Category Navigation Tabs (Fast-Food Craft Buttons) */}
+          <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto pb-1.5" role="tablist" aria-label="Menu categories">
             <button
               type="button"
               role="tab"
               aria-selected={activeCategoryId === 'all'}
               onClick={() => setActiveCategoryId('all')}
-              className={`px-4 py-2.5 min-h-[42px] rounded-md text-xs sm:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[42px] rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] ${
                 activeCategoryId === 'all'
-                  ? 'bg-[#D4AF37] text-[#111111] font-semibold'
-                  : 'bg-[#1B1B1B] text-[#A7A7A7] border border-[#2C2923] hover:text-[#F7F4EC] hover:border-[#D4AF37]/40'
+                  ? 'bg-[#D4AF37] border-b-[3px] border-[#9A7818] text-[#111111] font-semibold'
+                  : 'bg-[#1B1B1B] text-[#A7A7A7] border border-[#2C2923] border-b-2 border-b-[#2C2923] hover:text-[#F7F4EC] hover:border-[#D4AF37]/45'
               }`}
             >
-              All Categories
+              <Utensils className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>All Menu</span>
             </button>
             {categories.map((cat) => {
               const active = activeCategoryId === cat.id;
+              const CatIcon =
+                cat.slug === 'signature-pizza-menu'
+                  ? Pizza
+                  : cat.slug === 'regular-pizza-flavours'
+                    ? Flame
+                    : UtensilsCrossed;
               return (
                 <button
                   key={cat.id}
@@ -467,13 +480,14 @@ export function CustomerLandingAndMenu({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveCategoryId(cat.id)}
-                  className={`px-4 py-2.5 min-h-[42px] rounded-md text-xs sm:text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[42px] rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] ${
                     active
-                      ? 'bg-[#D4AF37] text-[#111111] font-semibold'
-                      : 'bg-[#1B1B1B] text-[#A7A7A7] border border-[#2C2923] hover:text-[#F7F4EC] hover:border-[#D4AF37]/40'
+                      ? 'bg-[#D4AF37] border-b-[3px] border-[#9A7818] text-[#111111] font-semibold'
+                      : 'bg-[#1B1B1B] text-[#A7A7A7] border border-[#2C2923] border-b-2 border-b-[#2C2923] hover:text-[#F7F4EC] hover:border-[#D4AF37]/45'
                   }`}
                 >
-                  {cat.name}
+                  <CatIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{cat.name}</span>
                 </button>
               );
             })}
@@ -566,30 +580,30 @@ export function CustomerLandingAndMenu({
                           </div>
                         </div>
 
-                        <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6">
-                          <div className="space-y-4">
+                        <div className="lg:col-span-5 p-4 sm:p-8 flex flex-col justify-between gap-4 sm:gap-6">
+                          <div className="space-y-3 sm:space-y-4">
                             <div>
                               <p className="text-xs uppercase tracking-[0.18em] text-[#D4AF37] font-medium">
                                 {category.name}
                               </p>
-                              <h4 className="font-sans text-xl sm:text-2xl font-bold text-[#F7F4EC] tracking-tight mt-1">
+                              <h4 className="font-sans text-lg sm:text-2xl font-bold text-[#F7F4EC] tracking-tight mt-1">
                                 {spotlightItem.name}
                               </h4>
                             </div>
 
                             {spotlightItem.description && (
-                              <p className="text-sm text-[#A7A7A7] leading-relaxed">
+                              <p className="text-xs sm:text-sm text-[#A7A7A7] leading-relaxed">
                                 {spotlightItem.description}
                               </p>
                             )}
 
                             {/* Clean 4-Size Price Matrix */}
                             {spotlightItem.variants.length > 0 && (
-                              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                              <div className="grid grid-cols-2 gap-2 pt-1">
                                 {spotlightItem.variants.map((v) => (
                                   <div
                                     key={v.id}
-                                    className="px-3 py-2 rounded-lg bg-[#111111] border border-[#2C2923] flex items-center justify-between gap-2"
+                                    className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-[#111111] border border-[#2C2923] flex items-center justify-between gap-2"
                                   >
                                     <span className="text-[11px] font-medium text-[#A7A7A7]">{v.name}</span>
                                     <span className="font-mono-num text-xs font-semibold text-[#F0D98A]">
@@ -605,8 +619,9 @@ export function CustomerLandingAndMenu({
                             type="button"
                             disabled={!spotlightItem.is_available}
                             onClick={() => onSelectProduct(spotlightItem)}
-                            className="w-full min-h-[46px] px-5 py-3 rounded-lg bg-[#D4AF37] text-[#111111] text-sm font-semibold hover:bg-[#F0D98A] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer flex items-center justify-center gap-2"
+                            className="w-full min-h-[46px] px-5 py-3 rounded-lg bg-[#D4AF37] border-b-[3px] border-[#9A7818] text-[#111111] text-sm font-semibold hover:bg-[#F0D98A] active:translate-y-[1px] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 cursor-pointer flex items-center justify-center gap-2"
                           >
+                            <Pizza className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
                               {spotlightItem.is_available ? 'Select Size & Order' : 'Currently Unavailable'}
                             </span>
@@ -616,12 +631,12 @@ export function CustomerLandingAndMenu({
                       </article>
                     )}
 
-                    {/* Main Category Layout */}
+                    {/* Main Category Layout — Compact Mobile Alignment + Editorial Tablet/Desktop Grid */}
                     <div
                       className={
                         isSides
-                          ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
-                          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'
+                          ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6'
+                          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6'
                       }
                     >
                       {remainingItems.map((product, idx) => {
@@ -632,6 +647,7 @@ export function CustomerLandingAndMenu({
                         const maxPrice = hasVariants
                           ? Math.max(...product.variants.map((v) => v.price))
                           : product.base_price;
+                        const FoodActionIcon = isSides ? Flame : Pizza;
 
                         // Asymmetric featured horizontal cards for key Side Orders on desktop/tablet
                         const isWideSideCard =
@@ -643,7 +659,7 @@ export function CustomerLandingAndMenu({
                           return (
                             <article
                               key={product.id}
-                              className={`gs-menu-card md:col-span-2 group rounded-xl bg-[#191918] border transition-colors duration-150 overflow-hidden grid grid-cols-1 sm:grid-cols-12 items-stretch ${
+                              className={`gs-menu-card md:col-span-2 group rounded-xl bg-[#191918] border transition-colors duration-150 overflow-hidden flex flex-row sm:grid sm:grid-cols-12 items-stretch ${
                                 product.is_available
                                   ? 'border-[#2C2923] hover:border-[#D4AF37]/60'
                                   : 'border-[#2C2923]/60 opacity-65'
@@ -651,7 +667,7 @@ export function CustomerLandingAndMenu({
                             >
                               <div
                                 onClick={() => product.is_available && onSelectProduct(product)}
-                                className="sm:col-span-6 relative aspect-[4/3] sm:aspect-auto sm:min-h-[230px] bg-[#111111] overflow-hidden cursor-pointer"
+                                className="w-28 sm:w-auto sm:col-span-6 relative sm:aspect-auto sm:min-h-[230px] shrink-0 bg-[#111111] overflow-hidden cursor-pointer border-r sm:border-r-0 border-[#2C2923]"
                               >
                                 <SafeMenuImage
                                   src={product.image_url}
@@ -660,35 +676,35 @@ export function CustomerLandingAndMenu({
                                   className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                                 />
                                 {!product.is_available && (
-                                  <div className="absolute inset-0 bg-black/65 flex items-center justify-center">
-                                    <span className="px-3 py-1 rounded bg-[#111111] border border-[#2C2923] text-xs font-semibold text-[#A7A7A7]">
-                                      Currently Unavailable
+                                  <div className="absolute inset-0 bg-black/65 flex items-center justify-center p-2 text-center">
+                                    <span className="px-2 py-1 rounded bg-[#111111] border border-[#2C2923] text-[10px] sm:text-xs font-semibold text-[#A7A7A7]">
+                                      Unavailable
                                     </span>
                                   </div>
                                 )}
                               </div>
 
-                              <div className="sm:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-4">
-                                <div className="space-y-2.5">
-                                  <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-[#D4AF37] font-medium">
-                                    <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                              <div className="flex-1 min-w-0 sm:col-span-6 p-3.5 sm:p-6 flex flex-col justify-between gap-2.5 sm:gap-4">
+                                <div className="space-y-1.5 sm:space-y-2.5">
+                                  <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#D4AF37] font-medium">
+                                    <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                                     <span>House Plate</span>
                                   </div>
-                                  <div className="flex items-start justify-between gap-3">
-                                    <h4 className="font-sans text-lg font-bold text-[#F7F4EC] leading-snug">
+                                  <div className="flex items-start justify-between gap-2 sm:gap-3">
+                                    <h4 className="font-sans text-sm sm:text-lg font-bold text-[#F7F4EC] leading-snug">
                                       {product.name}
                                     </h4>
-                                    <span className="font-mono-num text-base font-semibold text-[#F0D98A] whitespace-nowrap shrink-0">
+                                    <span className="font-mono-num text-xs sm:text-base font-semibold text-[#F0D98A] whitespace-nowrap shrink-0">
                                       {formatPkr(minPrice)}
                                     </span>
                                   </div>
                                   {product.description ? (
-                                    <p className="text-xs sm:text-sm text-[#A7A7A7] leading-relaxed line-clamp-2">
+                                    <p className="text-[11px] sm:text-sm text-[#A7A7A7] leading-relaxed line-clamp-2">
                                       {product.description}
                                     </p>
                                   ) : (
-                                    <p className="text-xs text-[#A7A7A7]/75">
-                                      Freshly prepared to order · Custom kitchen notes supported
+                                    <p className="text-[11px] sm:text-xs text-[#A7A7A7]/75 line-clamp-1 sm:line-clamp-none">
+                                      Freshly prepared to order · Kitchen notes supported
                                     </p>
                                   )}
                                 </div>
@@ -697,9 +713,10 @@ export function CustomerLandingAndMenu({
                                   type="button"
                                   disabled={!product.is_available}
                                   onClick={() => onSelectProduct(product)}
-                                  className="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-[#D4AF37]/45 bg-[#111111] text-[#F0D98A] text-xs font-semibold hover:bg-[#D4AF37] hover:text-[#111111] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer"
+                                  className="w-full min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border border-[#D4AF37]/45 border-b-2 border-b-[#D4AF37] bg-[#111111] text-[#F0D98A] text-xs font-semibold hover:bg-[#D4AF37] hover:text-[#111111] active:translate-y-[1px] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5"
                                 >
-                                  {product.is_available ? 'Add to Order' : 'Unavailable'}
+                                  <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>{product.is_available ? 'Add Bite' : 'Unavailable'}</span>
                                 </button>
                               </div>
                             </article>
@@ -709,16 +726,16 @@ export function CustomerLandingAndMenu({
                         return (
                           <article
                             key={product.id}
-                            className={`gs-menu-card group rounded-xl bg-[#1B1B1B] border transition-colors duration-150 flex flex-col overflow-hidden ${
+                            className={`gs-menu-card group rounded-xl bg-[#1B1B1B] border transition-colors duration-150 flex flex-row sm:flex-col overflow-hidden ${
                               product.is_available
                                 ? 'border-[#2C2923] hover:border-[#D4AF37]/55'
                                 : 'border-[#2C2923]/60 opacity-65'
                             }`}
                           >
-                            {/* Prominent 4:3 Image Frame */}
+                            {/* Mobile: Compact 112px Square Thumb | Tablet/Desktop: Prominent 4:3 Image Frame */}
                             <div
                               onClick={() => product.is_available && onSelectProduct(product)}
-                              className="relative aspect-[4/3] bg-[#111111] border-b border-[#2C2923] overflow-hidden cursor-pointer"
+                              className="relative w-28 sm:w-full shrink-0 sm:aspect-[4/3] bg-[#111111] border-r sm:border-r-0 sm:border-b border-[#2C2923] overflow-hidden cursor-pointer"
                             >
                               <SafeMenuImage
                                 src={product.image_url}
@@ -728,36 +745,36 @@ export function CustomerLandingAndMenu({
                               />
 
                               {!product.is_available && (
-                                <div className="absolute inset-0 bg-black/65 flex items-center justify-center">
-                                  <span className="px-3 py-1 rounded bg-[#111111] border border-[#2C2923] text-xs font-semibold text-[#A7A7A7]">
-                                    Currently Unavailable
+                                <div className="absolute inset-0 bg-black/65 flex items-center justify-center p-2 text-center">
+                                  <span className="px-2 py-1 rounded bg-[#111111] border border-[#2C2923] text-[10px] sm:text-xs font-semibold text-[#A7A7A7]">
+                                    Unavailable
                                   </span>
                                 </div>
                               )}
                             </div>
 
                             {/* Product Typography & Prices */}
-                            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                              <div className="space-y-2.5">
-                                <div className="flex items-start justify-between gap-3">
-                                  <h4 className="font-sans text-base font-semibold text-[#F7F4EC] leading-snug">
+                            <div className="p-3 sm:p-5 flex-1 min-w-0 flex flex-col justify-between gap-2.5 sm:gap-4">
+                              <div className="space-y-1.5 sm:space-y-2.5">
+                                <div className="flex items-start justify-between gap-2 sm:gap-3">
+                                  <h4 className="font-sans text-sm sm:text-base font-semibold text-[#F7F4EC] leading-snug">
                                     {product.name}
                                   </h4>
-                                  <span className="font-mono-num text-sm font-semibold text-[#F0D98A] whitespace-nowrap shrink-0">
+                                  <span className="font-mono-num text-xs sm:text-sm font-semibold text-[#F0D98A] whitespace-nowrap shrink-0">
                                     {hasVariants && minPrice !== maxPrice
-                                      ? `${formatPkr(minPrice)} – ${maxPrice}`
+                                      ? `${formatPkr(minPrice)}–${maxPrice}`
                                       : formatPkr(minPrice)}
                                   </span>
                                 </div>
 
                                 {product.description && (
-                                  <p className="text-xs text-[#A7A7A7] line-clamp-2 leading-relaxed">
+                                  <p className="text-[11px] sm:text-xs text-[#A7A7A7] line-clamp-2 leading-relaxed">
                                     {product.description}
                                   </p>
                                 )}
 
                                 {hasVariants && (
-                                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1 border-t border-[#2C2923]/70 text-[11px]">
+                                  <div className="grid grid-cols-2 gap-x-2.5 sm:gap-x-3 gap-y-0.5 sm:gap-y-1 pt-1 border-t border-[#2C2923]/70 text-[10px] sm:text-[11px]">
                                     {product.variants.map((v) => (
                                       <div key={v.id} className="flex items-center justify-between text-[#A7A7A7]">
                                         <span className="truncate">{v.name}</span>
@@ -776,8 +793,8 @@ export function CustomerLandingAndMenu({
                                 )}
 
                                 {product.needs_clarification && (
-                                  <div className="flex items-center gap-1.5 text-[11px] text-[#F0D98A]/90 pt-0.5">
-                                    <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]" />
+                                  <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-[#F0D98A]/90 pt-0.5">
+                                    <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#D4AF37]" />
                                     <span>Price confirmation pending with Owner</span>
                                   </div>
                                 )}
@@ -787,13 +804,16 @@ export function CustomerLandingAndMenu({
                                 type="button"
                                 disabled={!product.is_available}
                                 onClick={() => onSelectProduct(product)}
-                                className="w-full min-h-[44px] px-4 py-2 rounded-lg border border-[#D4AF37]/40 bg-[#111111] text-[#F0D98A] text-xs font-semibold hover:bg-[#D4AF37] hover:text-[#111111] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer"
+                                className="w-full min-h-[38px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border border-[#D4AF37]/45 border-b-2 border-b-[#D4AF37] bg-[#111111] text-[#F0D98A] text-xs font-semibold hover:bg-[#D4AF37] hover:text-[#111111] active:translate-y-[1px] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5"
                               >
-                                {product.is_available
-                                  ? hasVariants
-                                    ? 'Select Size & Order'
-                                    : 'Add to Order'
-                                  : 'Unavailable'}
+                                <FoodActionIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {product.is_available
+                                    ? hasVariants
+                                      ? 'Pick Size & Order'
+                                      : 'Add Bite'
+                                    : 'Unavailable'}
+                                </span>
                               </button>
                             </div>
                           </article>
@@ -876,7 +896,7 @@ export function CustomerLandingAndMenu({
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
                 <a
                   href={`tel:${settings?.contact_number || '03205500511'}`}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#1B1B1B] border border-[#D4AF37]/35 text-sm font-medium text-[#F7F4EC] hover:border-[#D4AF37] transition-colors duration-150"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#1B1B1B] border border-[#D4AF37]/35 border-b-2 border-b-[#D4AF37]/60 text-sm font-medium text-[#F7F4EC] hover:border-[#D4AF37] active:translate-y-[1px] transition-all duration-150"
                 >
                   <Phone className="w-4 h-4 text-[#D4AF37]" />
                   <span className="font-mono-num">{settings?.contact_number || '03205500511'}</span>
@@ -886,10 +906,10 @@ export function CustomerLandingAndMenu({
                   href={formatWhatsAppUrl(settings?.whatsapp_number || '03205500511')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] text-sm font-semibold hover:bg-[#F0D98A] transition-colors duration-150"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#D4AF37] border-b-[3px] border-[#9A7818] text-[#111111] text-sm font-semibold hover:bg-[#F0D98A] active:translate-y-[1px] transition-all duration-150"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Message on WhatsApp</span>
+                  <span>Message Kitchen on WhatsApp</span>
                 </a>
               </div>
             </div>

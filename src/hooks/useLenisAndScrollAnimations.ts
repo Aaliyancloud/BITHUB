@@ -139,30 +139,30 @@ export function useCustomerScrollAnimations({
         clearProps: 'transform,opacity',
       });
 
-      // 3. Multi-layer scroll parallax in Hero (desktop)
+      // 3. Multi-layer scroll parallax in Hero (active across mobile and desktop)
+      gsap.to('.gs-hero-parallax-main', {
+        yPercent: isDesktop ? -8 : -4,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.gs-hero-section',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+
+      gsap.to('.gs-hero-parallax-float', {
+        yPercent: isDesktop ? -18 : -10,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.gs-hero-section',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+
       if (isDesktop) {
-        gsap.to('.gs-hero-parallax-main', {
-          yPercent: -8,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.gs-hero-section',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-          },
-        });
-
-        gsap.to('.gs-hero-parallax-float', {
-          yPercent: -18,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.gs-hero-section',
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-          },
-        });
-
         gsap.to('.gs-hero-copy-drift', {
           yPercent: 7,
           ease: 'none',
@@ -174,6 +174,15 @@ export function useCustomerScrollAnimations({
           },
         });
       }
+
+      // Gentle ambient breathing float on fast-food hero badge (mobile & desktop)
+      gsap.to('.gs-hero-float-badge', {
+        y: -5,
+        duration: 1.9,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+      });
 
       // 4. Scroll-linked decorative gold rules
       gsap.utils.toArray<HTMLElement>('.gs-scroll-line').forEach((line) => {
@@ -223,31 +232,31 @@ export function useCustomerScrollAnimations({
         });
       });
 
-      // 6. Storytelling large food plates: reveal + slow image scale settle
+      // 6. Storytelling large food plates: reveal + smooth image scale settle (mobile & desktop)
       gsap.utils.toArray<HTMLElement>('.gs-story-plate').forEach((plate) => {
         const img = plate.querySelector('.gs-story-img');
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: plate,
-            start: 'top 88%',
+            start: 'top 90%',
             once: true,
           },
         });
 
         tl.from(plate, {
-          y: 36,
+          y: 30,
           opacity: 0,
-          duration: 0.75,
+          duration: 0.7,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
         });
 
-        if (img && isDesktop) {
+        if (img) {
           tl.from(
             img,
             {
-              scale: 1.1,
-              duration: 1.1,
+              scale: isDesktop ? 1.1 : 1.06,
+              duration: 1.0,
               ease: 'power2.out',
               clearProps: 'transform',
             },

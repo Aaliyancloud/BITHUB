@@ -1,6 +1,18 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUp, Clock, ExternalLink, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react';
+import {
+  ArrowUp,
+  Clock,
+  ExternalLink,
+  Flame,
+  Instagram,
+  MapPin,
+  MessageCircle,
+  Music2,
+  Phone,
+  Pizza,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { BusinessSettings, CafeStatus } from '../types';
 import { format24To12, formatWhatsAppUrl } from '../utils/format';
@@ -18,6 +30,8 @@ interface FooterProps {
 const GOOGLE_MAPS_SHARE_URL = 'https://share.google/cdMe6atx1c1Axglsn';
 const GOOGLE_MAPS_EMBED_URL =
   'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d4020.020329823781!2d71.61204117246757!3d29.59088850785656!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x393b75d0176e92af%3A0xcadaee689c8a4b5d!2sBite%20Hub!5e0!3m2!1sen!2s!4v1796144276709!5m2!1sen!2s';
+const INSTAGRAM_URL = 'https://www.instagram.com/your_ali_shair?dmpr=MWw0NXhzZGIxNjlrcA%3D%3D';
+const TIKTOK_URL = 'https://www.tiktok.com/@bitehub4?_r=1&_t=ZS-9BrzRNwrxJq';
 
 export function Footer({
   settings,
@@ -108,38 +122,41 @@ export function Footer({
           <div className="space-y-1.5">
             <BiteHubWordmark size="md" />
             <p className="text-xs uppercase tracking-[0.2em] text-[#D4AF37]/90 font-medium">
-              {settings?.tagline || 'Grab. Bite. Repeat.'} · Dine-In Café
+              {settings?.tagline || 'Grab. Bite. Repeat.'} · Host: Chef Ali Shair
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-[#A7A7A7]">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm text-[#A7A7A7]">
             <button
               type="button"
               onClick={() => onNavigateSection('top')}
-              className="hover:text-[#F0D98A] transition-colors py-1 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/50 hover:text-[#F0D98A] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Home
+              <Flame className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+              <span>Home</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigateSection('menu')}
-              className="hover:text-[#F0D98A] transition-colors py-1 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/50 hover:text-[#F0D98A] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Menu
+              <Pizza className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+              <span>Menu</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigateSection('about')}
-              className="hover:text-[#F0D98A] transition-colors py-1 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/50 hover:text-[#F0D98A] transition-colors cursor-pointer whitespace-nowrap"
             >
-              About
+              <UtensilsCrossed className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+              <span>Kitchen</span>
             </button>
             <button
               type="button"
               onClick={onOpenTracker}
-              className="text-[#F0D98A] hover:text-[#D4AF37] transition-colors py-1 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[38px] rounded-lg bg-[#D4AF37] border-b-2 border-[#9A7818] text-[#111111] font-semibold hover:bg-[#F0D98A] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
             >
-              Track Order
+              <span>Track Order</span>
             </button>
           </div>
         </div>
@@ -157,7 +174,7 @@ export function Footer({
             <div className="flex flex-col gap-2.5">
               <a
                 href={`tel:${contactNumber}`}
-                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/50 text-sm text-[#F7F4EC] transition-colors"
+                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-lg bg-[#161513] border border-[#2C2923] border-b-2 border-b-[#D4AF37]/40 hover:border-[#D4AF37]/60 text-sm text-[#F7F4EC] active:translate-y-[1px] transition-all"
               >
                 <Phone className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
                 <span className="font-mono-num">{contactNumber}</span>
@@ -166,7 +183,7 @@ export function Footer({
                 href={formatWhatsAppUrl(whatsappNumber, 'Salam BITE HUB! I have a question about dining in.')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-lg bg-[#D4AF37]/12 border border-[#D4AF37]/40 hover:bg-[#D4AF37] hover:text-[#111111] text-sm font-semibold text-[#F0D98A] transition-colors"
+                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-lg bg-[#D4AF37] border-b-[3px] border-[#9A7818] hover:bg-[#F0D98A] text-sm font-semibold text-[#111111] active:translate-y-[1px] transition-all"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>WhatsApp Café</span>
@@ -204,15 +221,37 @@ export function Footer({
             <h3 className="text-xs uppercase tracking-[0.18em] text-[#D4AF37] font-semibold">
               Social Links
             </h3>
-            <ul className="space-y-2.5 text-sm">
+            <ul className="space-y-2 text-sm">
+              <li>
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] w-full rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/60 text-[#F7F4EC] hover:text-[#F0D98A] transition-colors"
+                >
+                  <Instagram className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
+                  <span>Instagram</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={TIKTOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] w-full rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/60 text-[#F7F4EC] hover:text-[#F0D98A] transition-colors"
+                >
+                  <Music2 className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
+                  <span>TikTok</span>
+                </a>
+              </li>
               <li>
                 <a
                   href={formatWhatsAppUrl(whatsappNumber, 'Salam BITE HUB!')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-[#F7F4EC] hover:text-[#F0D98A] transition-colors py-0.5"
+                  className="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] w-full rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/60 text-[#F7F4EC] hover:text-[#F0D98A] transition-colors"
                 >
-                  <MessageCircle className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+                  <MessageCircle className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
                   <span>WhatsApp</span>
                 </a>
               </li>
@@ -221,23 +260,11 @@ export function Footer({
                   href={GOOGLE_MAPS_SHARE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-[#F7F4EC] hover:text-[#F0D98A] transition-colors py-0.5"
+                  className="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] w-full rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/60 text-[#F7F4EC] hover:text-[#F0D98A] transition-colors"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
+                  <MapPin className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
                   <span>Google Maps</span>
                 </a>
-              </li>
-              <li className="flex items-center gap-2 text-xs text-[#A7A7A7] pt-0.5">
-                <Share2 className="w-3.5 h-3.5 text-[#D4AF37]/60 shrink-0" aria-hidden="true" />
-                <span>Instagram · Link pending</span>
-              </li>
-              <li className="flex items-center gap-2 text-xs text-[#A7A7A7]">
-                <Share2 className="w-3.5 h-3.5 text-[#D4AF37]/60 shrink-0" aria-hidden="true" />
-                <span>Facebook · Link pending</span>
-              </li>
-              <li className="flex items-center gap-2 text-xs text-[#A7A7A7]">
-                <Share2 className="w-3.5 h-3.5 text-[#D4AF37]/60 shrink-0" aria-hidden="true" />
-                <span>TikTok · Link pending</span>
               </li>
             </ul>
           </div>
@@ -252,7 +279,7 @@ export function Footer({
                 href={GOOGLE_MAPS_SHARE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-[#F0D98A] hover:text-[#D4AF37] hover:underline transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161513] border border-[#D4AF37]/35 text-xs font-medium text-[#F0D98A] hover:bg-[#D4AF37] hover:text-[#111111] transition-colors whitespace-nowrap"
               >
                 <span>Open Map</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -285,9 +312,9 @@ export function Footer({
           <button
             type="button"
             onClick={() => onNavigateSection('top')}
-            className="group inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg bg-[#161513] border border-[#2C2923] hover:border-[#D4AF37]/60 text-xs font-medium text-[#F0D98A] transition-colors cursor-pointer"
+            className="group inline-flex items-center gap-2 px-4 py-2 min-h-[42px] rounded-lg bg-[#161513] border border-[#D4AF37]/40 border-b-2 border-b-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#111111] text-xs font-semibold text-[#F0D98A] active:translate-y-[1px] transition-all cursor-pointer"
           >
-            <span>Back to Top</span>
+            <span>Back to Kitchen Top</span>
             <ArrowUp
               className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-y-0.5"
               aria-hidden="true"

@@ -7,6 +7,7 @@ import { OrderTracker } from './components/OrderTracker';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { OwnerAuthGate } from './components/owner/OwnerAuthGate';
 import { OwnerDashboard } from './components/owner/OwnerDashboard';
+import { getStaticBootstrapFallback } from './data/fallbackMenu';
 import { scrollWithGlobalLenis, useGlobalLenis } from './hooks/useLenisAndScrollAnimations';
 import type {
   BusinessSettings,
@@ -88,12 +89,26 @@ export default function App() {
   const loadPublicBootstrap = useCallback(async () => {
     try {
       const res = await fetch('/api/public/bootstrap');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        throw new Error('Backend API unavailable');
+      }
       const data = await res.json();
+      if (!Array.isArray(data.categories) || data.categories.length === 0) {
+        throw new Error('Menu payload empty');
+      }
       setSettings(data.settings ?? null);
       setCafeStatus(data.cafeStatus ?? null);
       setCategories(data.categories ?? []);
       setProducts(data.products ?? []);
       setTables(data.tables ?? []);
+    } catch {
+      const fallback = getStaticBootstrapFallback();
+      setSettings(fallback.settings);
+      setCafeStatus(fallback.cafeStatus);
+      setCategories(fallback.categories);
+      setProducts(fallback.products);
+      setTables(fallback.tables);
     } finally {
       setLoading(false);
     }
@@ -112,6 +127,10 @@ export default function App() {
       setView('landing');
       fetch(`/api/public/tables/verify?table=${encodeURIComponent(tableParam)}&token=${encodeURIComponent(tokenParam)}`)
         .then(async (res) => {
+          const contentType = res.headers.get('content-type') || '';
+          if (!contentType.includes('application/json')) {
+            return;
+          }
           const data = await res.json();
           if (res.ok && data.valid) {
             setSelectedTableNumber(data.table.table_number);

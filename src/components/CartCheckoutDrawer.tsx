@@ -92,9 +92,13 @@ export function CartCheckoutDrawer({
         })),
       }),
     })
-      .then((r) => r.json())
+      .then(async (r) => {
+        const contentType = r.headers.get('content-type') || '';
+        if (!r.ok || !contentType.includes('application/json')) return null;
+        return r.json();
+      })
       .then((data) => {
-        if (!cancelled && !data.error) {
+        if (data && !cancelled && !data.error) {
           setServerTotals({
             subtotal: data.subtotal,
             taxAmount: data.taxAmount,
