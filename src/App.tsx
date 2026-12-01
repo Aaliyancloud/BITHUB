@@ -7,7 +7,7 @@ import { OrderTracker } from './components/OrderTracker';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { OwnerAuthGate } from './components/owner/OwnerAuthGate';
 import { OwnerDashboard } from './components/owner/OwnerDashboard';
-import { getStaticBootstrapFallback } from './data/fallbackMenu';
+import { getStaticBootstrapFallback } from './fallbackMenu';
 import { scrollWithGlobalLenis, useGlobalLenis } from './hooks/useLenisAndScrollAnimations';
 import type {
   BusinessSettings,
