@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowRight,
   Clock,
-  ExternalLink,
   Flame,
   Lock,
   MapPin,
@@ -21,7 +20,7 @@ import {
 } from '../hooks/useLenisAndScrollAnimations';
 import type { BusinessSettings, CafeStatus, Category, DiningTable, Product } from '../types';
 import { format24To12, formatPkr, formatWhatsAppUrl } from '../utils/format';
-import { SiteFooter } from './SiteFooter';
+import { Footer } from './Footer';
 import { ThreeCafeAtmosphere } from './ThreeCafeAtmosphere';
 
 interface CustomerLandingAndMenuProps {
@@ -175,8 +174,8 @@ export function CustomerLandingAndMenu({
           aria-hidden="true"
         />
 
-        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-10 pb-14 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-8 pb-12 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             {/* Hero Editorial Copy */}
             <div className="gs-hero-copy-drift lg:col-span-6 flex flex-col justify-center space-y-6">
               <div className="space-y-3">
@@ -227,11 +226,11 @@ export function CustomerLandingAndMenu({
               </div>
 
               {/* Primary CTA + Quick Contact */}
-              <div className="gs-hero-stagger flex flex-wrap items-center gap-4 pt-1">
+              <div className="gs-hero-stagger flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1">
                 <button
                   type="button"
                   onClick={() => scrollWithGlobalLenis('menu')}
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] font-semibold text-sm hover:bg-[#F0D98A] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>Explore Menu</span>
                   <ArrowRight className="w-4 h-4" />
@@ -244,7 +243,7 @@ export function CustomerLandingAndMenu({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[46px] rounded-lg border border-[#D4AF37]/35 text-[#F7F4EC] text-sm font-medium hover:border-[#D4AF37] hover:text-[#F0D98A] transition-colors duration-150 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[46px] rounded-lg border border-[#D4AF37]/35 text-[#F7F4EC] text-sm font-medium hover:border-[#D4AF37] hover:text-[#F0D98A] transition-colors duration-150 whitespace-nowrap shrink-0"
                 >
                   <MessageCircle className="w-4 h-4 text-[#D4AF37]" />
                   <span>WhatsApp Café</span>
@@ -264,7 +263,7 @@ export function CustomerLandingAndMenu({
             </div>
 
             {/* Layered Dual-Image Parallax Visual Composition */}
-            <div className="lg:col-span-6 relative flex items-stretch min-h-[340px] sm:min-h-[420px] lg:min-h-[500px]">
+            <div className="lg:col-span-6 relative flex items-stretch min-h-[250px] sm:min-h-[380px] lg:min-h-[500px]">
               {/* Primary Hero Food Plate */}
               <div className="relative w-full lg:w-[88%] lg:ml-auto rounded-2xl overflow-hidden border border-[#D4AF37]/30 bg-[#1B1B1B]">
                 <img
@@ -325,8 +324,8 @@ export function CustomerLandingAndMenu({
         id="about"
         className="relative bg-gradient-to-b from-[#151412] via-[#161513] to-[#111111] border-b border-[#D4AF37]/15"
       >
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
             {/* Sticky Left Narrative Column */}
             <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
               <div className="space-y-3">
@@ -412,7 +411,7 @@ export function CustomerLandingAndMenu({
       </section>
 
       {/* ==================== 3. EDITORIAL MENU REDESIGN ==================== */}
-      <section id="menu" className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24 space-y-10">
+      <section id="menu" className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-24 space-y-8 sm:space-y-10">
         {/* Menu Section Introduction */}
         <div className="space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -811,8 +810,8 @@ export function CustomerLandingAndMenu({
 
       {/* ==================== 4. CLOSING HOSPITALITY & CONTACT SECTION ==================== */}
       <section id="contact" className="border-t border-[#D4AF37]/15 bg-[#151412]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Closing Image Frame */}
             <div className="lg:col-span-6">
               <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#D4AF37]/25 bg-[#111111]">
@@ -874,10 +873,10 @@ export function CustomerLandingAndMenu({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
                 <a
                   href={`tel:${settings?.contact_number || '03205500511'}`}
-                  className="inline-flex items-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#1B1B1B] border border-[#D4AF37]/35 text-sm font-medium text-[#F7F4EC] hover:border-[#D4AF37] transition-colors duration-150"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#1B1B1B] border border-[#D4AF37]/35 text-sm font-medium text-[#F7F4EC] hover:border-[#D4AF37] transition-colors duration-150"
                 >
                   <Phone className="w-4 h-4 text-[#D4AF37]" />
                   <span className="font-mono-num">{settings?.contact_number || '03205500511'}</span>
@@ -887,7 +886,7 @@ export function CustomerLandingAndMenu({
                   href={formatWhatsAppUrl(settings?.whatsapp_number || '03205500511')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] text-sm font-semibold hover:bg-[#F0D98A] transition-colors duration-150"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-lg bg-[#D4AF37] text-[#111111] text-sm font-semibold hover:bg-[#F0D98A] transition-colors duration-150"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Message on WhatsApp</span>
@@ -895,45 +894,10 @@ export function CustomerLandingAndMenu({
               </div>
             </div>
           </div>
-
-          {/* Interactive Google Map Card */}
-          <div className="gs-map-card mt-12 rounded-2xl overflow-hidden border border-[#D4AF37]/30 bg-[#111111]">
-            <div className="px-5 py-4 border-b border-[#2C2923] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-sm">
-                <MapPin className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                <div>
-                  <span className="font-semibold text-[#F7F4EC]">BITE HUB · Google Maps</span>
-                  <span className="hidden sm:inline text-[#A7A7A7]">
-                    {' '}· {settings?.full_address || 'Adda Parmat, BWP Road, near PSO Pump, Lodhran'}
-                  </span>
-                </div>
-              </div>
-              <a
-                href="https://share.google/cdMe6atx1c1Axglsn"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4AF37]/40 text-xs font-semibold text-[#F0D98A] hover:bg-[#D4AF37] hover:text-[#111111] transition-colors whitespace-nowrap shrink-0"
-              >
-                <span>Open in Google Maps</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-            <div className="w-full h-[320px] sm:h-[380px] lg:h-[420px] bg-[#141414]">
-              <iframe
-                title="Bite Hub Location on Google Maps"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d4020.020329823781!2d71.61204117246757!3d29.59088850785656!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x393b75d0176e92af%3A0xcadaee689c8a4b5d!2sBite%20Hub!5e0!3m2!1sen!2s!4v1796144276709!5m2!1sen!2s"
-                className="w-full h-full border-0"
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* ANIMATED LUXURY BLACK & GOLD FOOTER (NO ADMIN LINKS) */}
-      <SiteFooter
+      <Footer
         settings={settings}
         cafeStatus={cafeStatus}
         onNavigateSection={scrollWithGlobalLenis}

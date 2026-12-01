@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
 import { CustomerLandingAndMenu } from './components/CustomerLandingAndMenu';
 import { CustomerNavbar } from './components/CustomerNavbar';
+import { InitialBrandLoader } from './components/InitialBrandLoader';
 import { OrderTracker } from './components/OrderTracker';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { OwnerAuthGate } from './components/owner/OwnerAuthGate';
@@ -39,6 +40,7 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showIntroLoader, setShowIntroLoader] = useState(true);
 
   // QR Table Session State
   const [selectedTableNumber, setSelectedTableNumber] = useState<number | null>(null);
@@ -254,6 +256,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#111111] text-[#F7F4EC]">
+      {showIntroLoader && (
+        <InitialBrandLoader ready={!loading} onComplete={() => setShowIntroLoader(false)} />
+      )}
       <CustomerNavbar
         cartCount={cartCount}
         onOpenCart={() => setCartOpen(true)}

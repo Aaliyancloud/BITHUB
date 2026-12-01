@@ -256,7 +256,7 @@ export function useCustomerScrollAnimations({
         }
       });
 
-      // 7. Closing section image slow scale into position + map card reveal
+      // 7. Closing section image slow scale into position
       gsap.from('.gs-closing-image', {
         scale: 1.07,
         opacity: 0,
@@ -266,19 +266,6 @@ export function useCustomerScrollAnimations({
         scrollTrigger: {
           trigger: '#contact',
           start: 'top 86%',
-          once: true,
-        },
-      });
-
-      gsap.from('.gs-map-card', {
-        y: 28,
-        opacity: 0,
-        duration: 0.75,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: '.gs-map-card',
-          start: 'top 90%',
           once: true,
         },
       });
